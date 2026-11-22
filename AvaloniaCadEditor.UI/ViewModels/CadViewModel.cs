@@ -1745,6 +1745,16 @@ public partial class CadViewModel : INotifyPropertyChanged
 	public RaycastHit? RaycastReference(Ray ray) => MeshManager.Raycast3D(Sketch, ray);
 
 	/// <summary>
+	/// O tipo da peça (instância da cena) sob o raio, ou null: é o que o menu do botão direito oferece enviar para
+	/// a biblioteca. Usa o raio de referência, então não mexe na seleção nem no ciclo do TAB.
+	/// </summary>
+	public string? PartTypeUnder(Ray ray)
+	{
+		if (RaycastReference(ray)?.FeatureId is not { } id) return null;
+		return Sketch.Features.OfType<PartInstance>().FirstOrDefault(f => f.Id == id)?.PartTypeName;
+	}
+
+	/// <summary>
 	/// A face que o clique do Workplane vai usar: a escolhida com TAB, se houver, senão a do sólido visível mais
 	/// perto (<see cref="RaycastReference"/>). O hover mostra exatamente esta.
 	/// </summary>

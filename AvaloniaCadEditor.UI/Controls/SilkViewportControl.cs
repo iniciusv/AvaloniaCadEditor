@@ -232,7 +232,8 @@ public class SilkViewportControl : OpenGlControlBase
 
     /// <summary>
     /// Menu do botão direito: no esboço, projetar a face/sólido sob o cursor e desligar chanfros/fillets
-    /// (<see cref="SketchContextMenuBuilder"/>); com seleção, espelhar (<see cref="MirrorContextMenuBuilder"/>).
+    /// (<see cref="SketchContextMenuBuilder"/>); com seleção, espelhar (<see cref="MirrorContextMenuBuilder"/>);
+    /// sobre uma peça, enviá-la para a biblioteca (<see cref="LibraryContextMenuBuilder"/>).
     /// Sem nada a oferecer o menu não abre — o clique direito continua sendo só órbita.
     /// </summary>
     private void OpenContextMenu(Point position)
@@ -243,9 +244,15 @@ public class SilkViewportControl : OpenGlControlBase
         if (vm.CurrentMode == EditorMode.SketchEdit)
             items.AddRange(SketchContextMenuBuilder.Build(vm, vm.RaycastForProjection(RayAt(position)), RequestNextFrameRendering));
 
-        var mirror = MirrorContextMenuBuilder.Build(vm, RequestNextFrameRendering);
-        if (items.Count > 0 && mirror.Count > 0) items.Add(new Separator());
-        items.AddRange(mirror);
+        void AddGroup(List<Control> group)
+        {
+            if (items.Count > 0 && group.Count > 0) items.Add(new Separator());
+            items.AddRange(group);
+        }
+
+        AddGroup(MirrorContextMenuBuilder.Build(vm, RequestNextFrameRendering));
+        if (vm.CurrentMode != EditorMode.SketchEdit)
+            AddGroup(LibraryContextMenuBuilder.Build(vm, vm.PartTypeUnder(RayAt(position)), RequestNextFrameRendering));
 
         if (items.Count == 0) return;
         new ContextMenu { ItemsSource = items }.Open(this);

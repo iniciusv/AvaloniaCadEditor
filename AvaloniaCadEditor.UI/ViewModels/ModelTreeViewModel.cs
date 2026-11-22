@@ -18,13 +18,18 @@ public class ModelTreeViewModel : INotifyPropertyChanged
 
         public event Action<AvaloniaCadEditor.Domain.Features.WorkPlaneFeature>? WorkPlaneDoubleClicked;
 
-    /// <summary>Botão direito numa peça → "Enviar para a biblioteca" (ligado à aba Biblioteca na composição).</summary>
+    /// <summary>
+    /// Botão direito numa peça, na árvore ou na viewport → "Enviar para a biblioteca" (ligado à aba Biblioteca na
+    /// composição).
+    /// </summary>
     public event Action<string>? SendPartToLibraryRequested;
 
     public void RequestSendToLibrary(TreeItemNode node)
     {
-        if (node.PartTypeName is { } type) SendPartToLibraryRequested?.Invoke(type);
+        if (node.PartTypeName is { } type) RequestSendToLibrary(type);
     }
+
+    public void RequestSendToLibrary(string partTypeName) => SendPartToLibraryRequested?.Invoke(partTypeName);
 
     public void HandleDoubleTap(TreeItemNode node)
     {
