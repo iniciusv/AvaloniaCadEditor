@@ -70,6 +70,8 @@ public static class Strings
     public static string NewScene => ResourceManager.GetString("NewScene") ?? "New";
     public static string OpenScene => ResourceManager.GetString("OpenScene") ?? "Open";
     public static string LoadLastScene => ResourceManager.GetString("LoadLastScene") ?? "Last";
+    public static string SaveSceneToFolder => ResourceManager.GetString("SaveSceneToFolder") ?? "Save to folder";
+    public static string SaveSceneToFolderTooltip => ResourceManager.GetString("SaveSceneToFolderTooltip") ?? "Save the in-memory scene to an empty folder";
     public static string NewFileWatermark => ResourceManager.GetString("NewFileWatermark") ?? "New part file";
     public static string NewFileTooltip => ResourceManager.GetString("NewFileTooltip") ?? "Create Pecas/<name>.cs with a part template (e.g. Bracket or Pecas/Bracket)";
     public static string SceneErrorTitle => ResourceManager.GetString("SceneErrorTitle") ?? "⚠ Scene error: showing the last model that ran successfully";
@@ -107,6 +109,7 @@ public static class Strings
     public static string DraftingResetTip => ResourceManager.GetString("DraftingResetTip") ?? "Reset dimensions of this view";
     public static string MirrorMenu => ResourceManager.GetString("MirrorMenu") ?? "Mirror";
     public static string MirrorCopyMenu => ResourceManager.GetString("MirrorCopyMenu") ?? "Mirror copy";
+    public static string SendToLibraryMenu => ResourceManager.GetString("SendToLibraryMenu") ?? "Enviar para a biblioteca";
     public static string MirrorInX => ResourceManager.GetString("MirrorInX") ?? "In X (through selection center)";
     public static string MirrorInY => ResourceManager.GetString("MirrorInY") ?? "In Y (through selection center)";
     public static string MirrorInZ => ResourceManager.GetString("MirrorInZ") ?? "In Z (through selection center)";

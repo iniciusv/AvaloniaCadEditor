@@ -29,7 +29,7 @@ public class SceneProjectViewModelTests
 
         await vm.ScriptEditor.OpenProjectAsync(folder.Root);
 
-        vm.ScriptEditor.IsProjectOpen.Should().BeTrue();
+        vm.ScriptEditor.IsSceneOnDisk.Should().BeTrue();
         vm.ScriptEditor.ProjectFiles.Should().Equal("Cena.cs", "Pecas/Medidas.cs");
         vm.ScriptEditor.ActiveFile.Should().Be("Cena.cs");
         vm.ScriptEditor.GeneratedCSharpCode.Should().Contain("AddFeature(base_1)");

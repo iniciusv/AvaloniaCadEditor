@@ -48,7 +48,8 @@ public partial class App : Avalonia.Application
 			var viewModel = new CadViewModel(geometryEngine, osnapService, meshManager, vcbService, deletionService, null!, profileRecognitionService, selectionService, settingsProvider, null, filePicker, reconstructionService, projectionService: projectionService,
 				sceneFileWriter: new AvaloniaCadEditor.Infrastructure.Export.Collada.ColladaSceneWriter());
 			
-			var scriptEditor = new SceneScriptViewModel(viewModel, evaluator, filePicker);
+			var scriptEditor = new SceneScriptViewModel(viewModel, evaluator, filePicker,
+				confirmationService: new AvaloniaCadEditor.UI.Services.AvaloniaConfirmationService(desktop.MainWindow));
 			viewModel.ScriptEditor = scriptEditor;
 
 			var aiSettingsProvider = new AvaloniaCadEditor.Infrastructure.Settings.JsonAiSettingsProvider();

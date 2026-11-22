@@ -55,6 +55,7 @@ a IA ou em `~/.claude/plans/`, onde se perdem.
 | 2026-11-07 | [Booleana e Sweep dentro da peça aberta](planos/2026-11-07-booleana-e-sweep-na-peca-aberta.md) | Implementado, falta verificar no app |
 | 2026-11-10 | [Selecionar uma cota: o que ela mede, o que a move (literais e parâmetros) e mudar o valor por ela](planos/2026-11-10-cota-alavancas.md) | **Congelado** (ARCHITECTURE §9.1): funciona, sem extensão |
 | 2026-11-11 | [Biblioteca de peças: aba na coluna direita com as peças de uso recorrente, fora de qualquer cena](planos/2026-11-11-biblioteca-de-pecas.md) | Feito: catálogo, aba, inserir e miniaturas; enviar, atualizar e citar no chat; vazios (furar a peça aberta); a IA busca e importa pelo harness |
+| 2026-11-21 | [Cena virtual: a cena do app sem pasta, só na memória (substitui o modo de arquivo único)](planos/2026-11-21-cena-virtual.md) | Implementado, falta verificar no app |
 
 ### Histórico (planos do modo de planejamento do Claude Code)
 

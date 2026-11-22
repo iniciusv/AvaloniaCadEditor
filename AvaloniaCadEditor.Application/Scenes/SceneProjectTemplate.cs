@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security;
 using System.Text;
 using AvaloniaCadEditor.Application.Ai;
+using AvaloniaCadEditor.Application.Interfaces;
 using AvaloniaCadEditor.Domain.Scripting;
 
 namespace AvaloniaCadEditor.Application.Scenes;
@@ -32,7 +34,18 @@ public static class SceneProjectTemplate
     /// Cria a cena em <paramref name="folder"/> (que deve estar vazia ou não existir).
     /// O nome da cena é o nome da pasta.
     /// </summary>
-    public static SceneProject Create(string folder, SceneToolPaths tools)
+    public static SceneProject Create(string folder, SceneToolPaths tools) =>
+        CreateFrom(folder, tools, new[]
+        {
+            new ScriptDocument(SceneProject.DefaultEntryFile, SampleScene),
+            new ScriptDocument("Pecas/Medidas.cs", SamplePart),
+        });
+
+    /// <summary>
+    /// Como <see cref="Create"/>, mas com os fontes dados no lugar do exemplo: grava a cena virtual numa pasta
+    /// ("Salvar cena em pasta…"). Os caminhos dos documentos são relativos à cena.
+    /// </summary>
+    public static SceneProject CreateFrom(string folder, SceneToolPaths tools, IReadOnlyList<ScriptDocument> documents)
     {
         string root = Path.GetFullPath(folder);
         if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
@@ -44,8 +57,10 @@ public static class SceneProjectTemplate
         string name = SanitizeProjectName(new DirectoryInfo(root).Name);
 
         Write(root, name + ".csproj", BuildProjectFile(tools));
-        Write(root, SceneProject.DefaultEntryFile, SampleScene);
-        Write(root, "Pecas/Medidas.cs", SamplePart);
+        foreach (var document in documents)
+        {
+            Write(root, document.FilePath, document.Text);
+        }
         Write(root, ".gitignore", "bin/\nobj/\n");
         Write(root, AgentsFile, BuildAgentsFile(name, tools));
         Write(root, ClaudeFile, "@AGENTS.md\n");
@@ -230,6 +245,22 @@ public static class SceneProjectTemplate
     /// </summary>
     public static string CreatePartFile(SceneProject project, string requestedName)
     {
+        var file = PartFile(project, requestedName);
+        if (File.Exists(project.ToFullPath(file.FilePath)))
+        {
+            throw new InvalidOperationException($"O arquivo '{file.FilePath}' já existe.");
+        }
+        Write(project.RootPath, file.FilePath, file.Text);
+        return file.FilePath;
+    }
+
+    /// <summary>
+    /// O arquivo de peça que <see cref="CreatePartFile"/> criaria, sem tocar no disco: caminho relativo
+    /// (normalizado, em Pecas/ quando o nome não traz pasta) e o texto do modelo. Serve também à cena
+    /// virtual, que confere sozinha se o caminho já existe.
+    /// </summary>
+    public static ScriptDocument PartFile(SceneProject project, string requestedName)
+    {
         string name = (requestedName ?? string.Empty).Trim().Replace('\\', '/').TrimStart('/');
         if (name.Length == 0)
         {
@@ -244,19 +275,14 @@ public static class SceneProjectTemplate
             name = "Pecas/" + name;
         }
 
-        string fullPath = project.ToFullPath(name);
-        string relative = project.ToRelativePath(fullPath);
-        if (project.IsIgnoredPath(fullPath))
+        string relative = project.ToRelativePath(name);
+        if (project.IsIgnoredPath(name))
         {
             throw new InvalidOperationException($"'{relative}' fica fora da cena ou numa pasta ignorada (bin/, obj/, .cad/).");
         }
-        if (File.Exists(fullPath))
-        {
-            throw new InvalidOperationException($"O arquivo '{relative}' já existe.");
-        }
 
-        string typeName = ToTypeName(Path.GetFileNameWithoutExtension(fullPath));
-        Write(project.RootPath, relative, $$"""
+        string typeName = ToTypeName(Path.GetFileNameWithoutExtension(relative));
+        string text = $$"""
             /// <summary>Descreva a peça {{typeName}}.</summary>
             public sealed record {{typeName}}(double Largura = 50, double Comprimento = 50, double Espessura = 10) : Part
             {
@@ -265,8 +291,8 @@ public static class SceneProjectTemplate
                     new BoxFeature(Point3D.Origin, Largura, Comprimento, Espessura) { Name = "{{typeName}}" };
             }
 
-            """);
-        return relative;
+            """;
+        return new ScriptDocument(relative, text.Replace("\r\n", "\n").Replace("\n", Environment.NewLine));
     }
 
     /// <summary>Converte um nome de arquivo num identificador C# válido (ex.: "suporte-lateral" → "SuporteLateral").</summary>

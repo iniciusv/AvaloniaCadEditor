@@ -193,26 +193,26 @@ public class PartLibrarySyncTests
         var store = new MemoryStore();
         var library = new LibraryViewModel(vm.ScriptEditor, store, uiInvoker: a => a());
 
-        var daCena = library.Items.Single(i => i.Name == "Espacador");
-        daCena.State.Should().Be(PartLibraryState.SceneOnly);
-        daCena.CanSendToLibrary.Should().BeTrue();
+        library.Items.Should().BeEmpty("a peça só da cena não aparece na aba");
 
         await library.SendToLibraryAsync("Espacador");
 
         store.Files.Keys.Should().Equal("Projetos/CenaTeste/Espacador.cs");
-        library.Items.Should().OnlyContain(i => i.Name != "Espacador" || i.State == PartLibraryState.Same);
-        library.Items.Single(i => i.Name == "Espacador" && i.Item.Source == PartLibrarySource.Library).Tag.Should().Be("na cena");
+        var enviada = library.Items.Single(i => i.Name == "Espacador");
+        enviada.State.Should().Be(PartLibraryState.Same);
+        enviada.Tag.Should().Be("na cena");
 
         // A biblioteca muda por fora (outro projeto, git pull): a cópia da cena fica "alterada".
         store.Files["Projetos/CenaTeste/Espacador.cs"] = Espacador.Replace("Altura = 5", "Altura = 8");
         library.Refresh();
-        var alterada = library.Items.Single(i => i.Name == "Espacador" && i.Item.Source == PartLibrarySource.Scene);
+        var alterada = library.Items.Single(i => i.Name == "Espacador");
         alterada.Tag.Should().Be("alterada");
         alterada.CanUpdateFromLibrary.Should().BeTrue();
+        alterada.CanSendToLibrary.Should().BeTrue();
 
         await library.UpdateFromLibraryAsync("Espacador");
         vm.ScriptEditor.GetSceneDocuments().Single(d => d.FilePath == "Pecas/Espacador.cs").Text.Should().Contain("Altura = 8");
-        library.Items.Single(i => i.Name == "Espacador" && i.Item.Source == PartLibrarySource.Scene).State.Should().Be(PartLibraryState.Same);
+        library.Items.Single(i => i.Name == "Espacador").State.Should().Be(PartLibraryState.Same);
 
         vm.ScriptEditor.Undo();
         vm.ScriptEditor.GetSceneDocuments().Single(d => d.FilePath == "Pecas/Espacador.cs").Text.Should().Contain("Altura = 5");

@@ -31,9 +31,11 @@ arquivo à mão.
 Aba nova **Biblioteca**, entre Modelo e Código. De cima para baixo:
 
 1. **Busca**, que olha nome, categoria e descrição.
-2. **Origens**, como filtro: *Nesta cena* (`Pecas/` do projeto aberto) e *Minha biblioteca* (a pasta
-   única, fora de qualquer projeto). Peças de um projeto específico são uma subpasta dela
-   (`Projetos/Impressora 3D/`), não outra pasta.
+2. **Pasta**: só *Minha biblioteca* (a pasta única, fora de qualquer projeto). Peças de um projeto
+   específico são uma subpasta dela (`Projetos/Impressora 3D/`), não outra pasta. As peças da cena
+   (`Pecas/`) **não** aparecem na aba: nem toda peça da cena é biblioteca. Os filtros *Todas* e
+   *Nesta cena* saíram em 2026-11-22; uma peça da cena vai para a biblioteca pelo botão direito na
+   árvore ou na viewport ("Enviar para a biblioteca").
 3. **Lista** agrupada por categoria, cada item com miniatura, nome, uma linha de descrição e uma marca:
    `vazio` (corta uma peça), `na cena` (já copiada) ou `alterada` (a cópia da cena difere da biblioteca).
 4. **Detalhe** do item escolhido: descrição, modelos prontos, parâmetros editáveis, o código que será

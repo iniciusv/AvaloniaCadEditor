@@ -41,7 +41,8 @@ public class AiChatViewModel : INotifyPropertyChanged
 
     // Ajustes manuais do contexto: valem até a próxima "New chat" ou troca de projeto.
     private readonly AiContextAdjustments _contextAdjustments = new();
-    private string? _contextProjectName;
+    // A cena do contexto, por referência: duas cenas virtuais seguidas têm o mesmo nome.
+    private object? _contextProject;
 
     // Peças da biblioteca citadas no chat (aba Biblioteca → "Citar no chat"), pelo nome do tipo.
     private readonly List<string> _citedLibraryParts = new();
@@ -327,9 +328,9 @@ public class AiChatViewModel : INotifyPropertyChanged
     private AiContextRequest CurrentContextRequest(IReadOnlyList<ScriptDocument> documents, IReadOnlyList<ScriptDocument>? library) => new(
         documents,
         _scriptEditor.EntryFile,
-        _scriptEditor.IsProjectOpen ? _scriptEditor.ActiveFile : null,
+        _scriptEditor.ActiveFile,
         _cadViewModel.Sketch.Features.Where(f => f.IsSelected).ToList(),
-        _scriptEditor.IsProjectOpen,
+        true, // a cena tem sempre vários arquivos (pasta ou virtual)
         _scriptEditor.ToSceneRelativePath,
         _contextAdjustments,
         _cadViewModel.OpenEntity,
@@ -363,9 +364,9 @@ public class AiChatViewModel : INotifyPropertyChanged
     /// <summary>Recalcula os chips a partir da seleção, do arquivo ativo e dos ajustes manuais.</summary>
     private void RefreshContextFiles()
     {
-        if (_contextProjectName != _scriptEditor.ProjectName)
+        if (!ReferenceEquals(_contextProject, _scriptEditor.Project))
         {
-            _contextProjectName = _scriptEditor.ProjectName;
+            _contextProject = _scriptEditor.Project;
             _contextAdjustments.Reset();
             _citedLibraryParts.Clear();
         }
@@ -379,12 +380,9 @@ public class AiChatViewModel : INotifyPropertyChanged
         }
 
         AddableContextFiles.Clear();
-        if (_scriptEditor.IsProjectOpen)
+        foreach (var path in _scriptEditor.ProjectFiles.Where(p => !scope.Contains(p)))
         {
-            foreach (var path in _scriptEditor.ProjectFiles.Where(p => !scope.Contains(p)))
-            {
-                AddableContextFiles.Add(path);
-            }
+            AddableContextFiles.Add(path);
         }
         OnPropertyChanged(nameof(HasContextFiles));
     }

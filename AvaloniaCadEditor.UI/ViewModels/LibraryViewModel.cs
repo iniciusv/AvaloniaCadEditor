@@ -13,12 +13,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AvaloniaCadEditor.UI.ViewModels;
 
-/// <summary>Filtro de origem da aba Biblioteca.</summary>
-public enum LibrarySourceFilter { All, Scene, Library }
-
 /// <summary>
-/// A aba Biblioteca: busca, filtro de origem, lista por categoria com miniatura e o detalhe da peça escolhida,
-/// com parâmetros, modelos prontos e o código que será gravado. A regra (catálogo, cópia com dependências,
+/// A aba Biblioteca: busca, lista por categoria com miniatura e o detalhe da peça escolhida, com parâmetros,
+/// modelos prontos e o código que será gravado. Só lista a pasta da biblioteca: peça da cena não é biblioteca.
+/// Os fontes da cena servem para marcar "na cena"/"alterada", e uma peça da cena vai para a biblioteca pelo
+/// botão direito na árvore ou na viewport (<see cref="SendToLibraryAsync"/>). A regra (catálogo, cópia com dependências,
 /// código da instrução, miniatura) mora em <c>Application/Library</c>; aqui só se apresenta e se delega.
 /// Inserir passa pelo <see cref="SceneScriptViewModel"/>, dono dos arquivos da cena.
 /// </summary>
@@ -36,7 +35,6 @@ public sealed class LibraryViewModel : ObservableObject
     private List<LibraryItemViewModel> _items = new();
     private CancellationTokenSource? _thumbnailCts;
     private string _searchText = string.Empty;
-    private LibrarySourceFilter _filter = LibrarySourceFilter.All;
     private object? _selectedRow;
     private LibraryItemViewModel? _selected;
 
@@ -60,7 +58,6 @@ public sealed class LibraryViewModel : ObservableObject
         UpdateFromLibraryCommand = new RelayCommand(async () => { if (_selected != null) await UpdateFromLibraryAsync(_selected.Name); });
         CiteCommand = new RelayCommand(() => { if (_selected != null) CiteInChat?.Invoke(_selected.Item); });
         DrillCommand = new RelayCommand(BeginDrill);
-        SetFilterCommand = new RelayCommand<string>(f => Filter = Enum.TryParse<LibrarySourceFilter>(f, out var v) ? v : LibrarySourceFilter.All);
 
         _script.SceneDocumentsChanged += (_, _) => ReloadScene();
         _libraryDocuments = _store.ReadDocuments();
@@ -71,7 +68,6 @@ public sealed class LibraryViewModel : ObservableObject
     public ICommand RefreshCommand { get; }
     public ICommand ChangeFolderCommand { get; }
     public ICommand InsertCommand { get; }
-    public ICommand SetFilterCommand { get; }
     public ICommand SendToLibraryCommand { get; }
     public ICommand UpdateFromLibraryCommand { get; }
     public ICommand CiteCommand { get; }
@@ -190,23 +186,6 @@ public sealed class LibraryViewModel : ObservableObject
         set { if (SetProperty(ref _searchText, value ?? string.Empty)) ApplyFilter(); }
     }
 
-    public LibrarySourceFilter Filter
-    {
-        get => _filter;
-        set
-        {
-            if (!SetProperty(ref _filter, value)) return;
-            OnPropertyChanged(nameof(IsFilterAll));
-            OnPropertyChanged(nameof(IsFilterScene));
-            OnPropertyChanged(nameof(IsFilterLibrary));
-            ApplyFilter();
-        }
-    }
-
-    public bool IsFilterAll { get => _filter == LibrarySourceFilter.All; set { if (value) Filter = LibrarySourceFilter.All; } }
-    public bool IsFilterScene { get => _filter == LibrarySourceFilter.Scene; set { if (value) Filter = LibrarySourceFilter.Scene; } }
-    public bool IsFilterLibrary { get => _filter == LibrarySourceFilter.Library; set { if (value) Filter = LibrarySourceFilter.Library; } }
-
     /// <summary>A linha clicada. Cabeçalho de categoria não seleciona nada.</summary>
     public object? SelectedRow
     {
@@ -244,10 +223,8 @@ public sealed class LibraryViewModel : ObservableObject
         get
         {
             if (Rows.Count > 0) return null;
-            if (_items.Any(InFilter)) return "Nenhuma peça com esse texto. A busca olha o nome, a categoria e a descrição.";
-            return _filter == LibrarySourceFilter.Scene
-                ? "A cena não declara peças (records que herdam de Part)."
-                : $"A biblioteca está vazia. Ponha os .cs das peças em {_store.RootPath} (subpasta = categoria) ou troque a pasta.";
+            if (_items.Count > 0) return "Nenhuma peça com esse texto. A busca olha o nome, a categoria e a descrição.";
+            return $"A biblioteca está vazia. Ponha os .cs das peças em {_store.RootPath} (subpasta = categoria) ou troque a pasta.";
         }
     }
 
@@ -291,20 +268,21 @@ public sealed class LibraryViewModel : ObservableObject
         await _script.InsertLibraryPartAsync(item.Item, _libraryDocuments, item.PartExpression);
     }
 
-    /// <summary>Remonta os itens das duas origens, mantendo o que o usuário já tinha digitado no item igual.</summary>
+    /// <summary>
+    /// Remonta os itens da biblioteca, com o estado de cada um diante da cena, mantendo o que o usuário já tinha
+    /// digitado no item igual.
+    /// </summary>
     private void Rebuild()
     {
-        var sceneItems = PartLibraryCatalog.Read(_sceneDocuments, PartLibrarySource.Scene);
         var libraryItems = PartLibraryCatalog.Read(_libraryDocuments, PartLibrarySource.Library);
         _states = PartLibrarySync.Compare(_sceneDocuments, _libraryDocuments);
 
-        var previous = _items.ToDictionary(i => (i.Item.Source, i.Name, i.Item.FilePath));
+        var previous = _items.ToDictionary(i => (i.Name, i.Item.FilePath));
         var items = new List<LibraryItemViewModel>();
-        foreach (var item in sceneItems.Concat(libraryItems))
+        foreach (var item in libraryItems)
         {
-            var state = _states.TryGetValue(item.Name, out var known) ? known
-                : item.Source == PartLibrarySource.Scene ? PartLibraryState.SceneOnly : PartLibraryState.LibraryOnly;
-            if (previous.TryGetValue((item.Source, item.Name, item.FilePath), out var old) && old.Item.Parameters.SequenceEqual(item.Parameters))
+            var state = _states.TryGetValue(item.Name, out var known) ? known : PartLibraryState.LibraryOnly;
+            if (previous.TryGetValue((item.Name, item.FilePath), out var old) && old.Item.Parameters.SequenceEqual(item.Parameters))
             {
                 old.Update(item, state);
                 items.Add(old);
@@ -323,7 +301,7 @@ public sealed class LibraryViewModel : ObservableObject
     private void ApplyFilter()
     {
         string query = _searchText.Trim();
-        var visible = _items.Where(InFilter)
+        var visible = _items
             .Where(i => query.Length == 0 || i.Matches(query))
             .ToList();
 
@@ -352,13 +330,6 @@ public sealed class LibraryViewModel : ObservableObject
         OnPropertyChanged(nameof(EmptyMessage));
     }
 
-    private bool InFilter(LibraryItemViewModel item) => _filter switch
-    {
-        LibrarySourceFilter.Scene => item.Item.Source == PartLibrarySource.Scene,
-        LibrarySourceFilter.Library => item.Item.Source == PartLibrarySource.Library,
-        _ => true
-    };
-
     /// <summary>Pede a miniatura de cada item, uma por vez, em segundo plano. Uma nova lista cancela a anterior.</summary>
     private void StartThumbnails()
     {
@@ -366,20 +337,17 @@ public sealed class LibraryViewModel : ObservableObject
         _thumbnailCts?.Cancel();
         var cts = _thumbnailCts = new CancellationTokenSource();
         var items = _items.ToList();
-        var scene = _sceneDocuments;
         var library = _libraryDocuments;
 
         _ = Task.Run(async () =>
         {
-            var sceneIndex = PartDependencyIndex.Of(scene);
             var libraryIndex = PartDependencyIndex.Of(library);
             foreach (var item in items)
             {
                 if (cts.IsCancellationRequested) return;
                 try
                 {
-                    var png = await _thumbnails.GetAsync(item.Item,
-                        item.Item.Source == PartLibrarySource.Scene ? sceneIndex : libraryIndex, cts.Token);
+                    var png = await _thumbnails.GetAsync(item.Item, libraryIndex, cts.Token);
                     if (png != null && !cts.IsCancellationRequested) _uiInvoker(() => item.ThumbnailPng = png);
                 }
                 catch (OperationCanceledException)
@@ -421,23 +389,18 @@ public sealed class LibraryItemViewModel : ObservableObject
     public string Summary => string.IsNullOrEmpty(_item.Summary) ? "Sem descrição (<summary>) no arquivo." : _item.Summary;
     public string ShortSummary => _item.ShortSummary;
 
-    /// <summary>Onde o arquivo está: <c>Pecas/Rolamento.cs</c> na cena, <c>Biblioteca/Perfis/Extrusao2020.cs</c> na biblioteca.</summary>
-    public string Location => _item.Source == PartLibrarySource.Scene ? _item.FilePath : "Biblioteca/" + _item.FilePath;
+    /// <summary>Onde o arquivo está na biblioteca: <c>Biblioteca/Perfis/Extrusao2020.cs</c>.</summary>
+    public string Location => "Biblioteca/" + _item.FilePath;
 
-    public string GroupTitle => _item.Source == PartLibrarySource.Scene
-        ? "Nesta cena"
-        : string.IsNullOrEmpty(_item.Category) ? "Minha biblioteca" : _item.Category;
+    public string GroupTitle => string.IsNullOrEmpty(_item.Category) ? "Minha biblioteca" : _item.Category;
 
     public PartLibraryState State => _state;
 
-    /// <summary>
-    /// Marca da linha: "na cena" para peça da biblioteca que a cena já tem igual; "alterada" nos dois lados quando
-    /// a cópia da cena difere da biblioteca.
-    /// </summary>
+    /// <summary>Marca da linha: "na cena" quando a cena já tem a peça igual; "alterada" quando a cópia da cena difere.</summary>
     public string? Tag => _state switch
     {
         PartLibraryState.Altered => "alterada",
-        PartLibraryState.Same when _item.Source == PartLibrarySource.Library => "na cena",
+        PartLibraryState.Same => "na cena",
         _ => null
     };
     public bool HasTag => Tag != null;
@@ -449,15 +412,15 @@ public sealed class LibraryItemViewModel : ObservableObject
 
     public string InsertLabel => NeedsCopy ? "Inserir na cena (copia o arquivo)" : "Inserir na cena";
 
-    /// <summary>Peça da cena que a biblioteca não tem, ou que está diferente lá.</summary>
-    public bool CanSendToLibrary => _state is PartLibraryState.SceneOnly or PartLibraryState.Altered;
+    /// <summary>A cópia da cena difere da biblioteca: dá para mandar a da cena por cima.</summary>
+    public bool CanSendToLibrary => _state == PartLibraryState.Altered;
 
     public string SendLabel => _state == PartLibraryState.Altered ? "Enviar para a biblioteca (substitui)" : "Enviar para a biblioteca";
 
     /// <summary>A cópia da cena difere da biblioteca: dá para trazer a versão de lá.</summary>
     public bool CanUpdateFromLibrary => _state == PartLibraryState.Altered;
 
-    private bool NeedsCopy => _item.Source == PartLibrarySource.Library && _state == PartLibraryState.LibraryOnly;
+    private bool NeedsCopy => _state == PartLibraryState.LibraryOnly;
 
     public IReadOnlyList<LibraryParameterViewModel> Parameters { get; }
     public bool HasParameters => Parameters.Count > 0;

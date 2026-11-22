@@ -20,11 +20,12 @@ using Microsoft.CodeAnalysis.Text;
 namespace AvaloniaCadEditor.UI.ViewModels;
 
 /// <summary>
-/// Editor de código da cena. Funciona em dois modos:
+/// Editor de código da cena. A cena tem sempre vários arquivos (Cena.cs, Pecas/...), e mora em um de dois lugares:
 /// <list type="bullet">
-/// <item>arquivo único (como antes): o texto do editor é a cena inteira;</item>
-/// <item>projeto (pasta com .csproj): vários arquivos, o disco é a fonte da verdade, e mudanças
-/// feitas fora do app (ex.: por uma IA externa) recarregam e reexecutam a cena.</item>
+/// <item>cena virtual (<see cref="SceneProject.InMemory"/>), a do app quando nenhuma pasta foi aberta: os
+/// arquivos só existem na memória; "Salvar cena em pasta…" a grava;</item>
+/// <item>pasta com .csproj: o disco é a fonte da verdade, e mudanças feitas fora do app (ex.: por uma IA
+/// externa) recarregam e reexecutam a cena.</item>
 /// </list>
 /// </summary>
 public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICodeEditorCommands
@@ -42,10 +43,14 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     private readonly IPartMerger _partMerger;
     private readonly ILastSceneProvider _lastSceneProvider;
 
-    // Modo projeto: texto de cada arquivo em memória e o último conteúdo visto em disco.
-    private SceneProject? _project;
+    // A cena aberta: uma pasta, ou a cena virtual (SceneProject.InMemory) quando nenhuma pasta foi aberta.
+    // Texto de cada arquivo em memória e, com pasta, o último conteúdo visto em disco.
+    private SceneProject _project = SceneProject.InMemory();
     private readonly Dictionary<string, string> _documents = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _diskTexts = new(StringComparer.OrdinalIgnoreCase);
+    // Cena virtual: os textos com que ela nasceu, para saber se há o que perder ao descartá-la.
+    private readonly Dictionary<string, string> _inMemoryBaseline = new(StringComparer.OrdinalIgnoreCase);
+    private readonly IConfirmationService? _confirmationService;
     private string? _activeFile;
     private string _entryFile = SceneProject.DefaultEntryFile;
     private FileSystemWatcher? _watcher;
@@ -60,8 +65,10 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         ILastSceneProvider? lastSceneProvider = null,
         IPartSolidTracer? partSolidTracer = null,
         IPartConverter? partConverter = null,
-        IPartMerger? partMerger = null)
+        IPartMerger? partMerger = null,
+        IConfirmationService? confirmationService = null)
     {
+        _confirmationService = confirmationService;
         _codeNavigator = codeNavigator ?? new AvaloniaCadEditor.Infrastructure.Scripting.RoslynCodeNavigator();
         _partSolidTracer = partSolidTracer ?? new AvaloniaCadEditor.Infrastructure.Scripting.RoslynPartSolidTracer();
         _partConverter = partConverter ?? new AvaloniaCadEditor.Infrastructure.Scripting.RoslynPartConverter();
@@ -84,10 +91,10 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             var path = await _filePickerService.OpenFileAsync("Carregar Código C#", new[] { "*.cs" });
             if (!string.IsNullOrEmpty(path))
             {
-                CloseProject();
-                _history.SaveState(GeneratedCSharpCode);
-                GeneratedCSharpCode = File.ReadAllText(path);
-                RunCodeCommand.Execute(null);
+                if (!await ConfirmDiscardInMemoryAsync()) return;
+                // O arquivo vira o Cena.cs de uma cena virtual nova: carregar não é abrir a pasta dele.
+                OpenInMemoryScene(File.ReadAllText(path));
+                await RunCodeAsync();
                 _cadViewModel.StatusText = $"✓ Modelo carregado de: {Path.GetFileName(path)}";
             }
         });
@@ -103,6 +110,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             }
         });
 
+        SaveSceneToFolderCommand = new RelayCommand(async () => await ReportingFailureAsync(SaveSceneToFolderAsync));
         NewSceneCommand = new RelayCommand(async () => await ReportingFailureAsync(NewSceneAsync));
         OpenSceneCommand = new RelayCommand(async () => await ReportingFailureAsync(OpenSceneAsync));
         LoadLastSceneCommand = new RelayCommand(async () => await ReportingFailureAsync(LoadLastSceneAsync));
@@ -112,8 +120,11 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         ConfirmRenameCommand = new RelayCommand(async () => await ConfirmRenameAsync());
         CancelRenameCommand = new RelayCommand(CancelRename);
         CloseReferencesCommand = new RelayCommand(CloseReferences);
+
+        OpenInMemoryScene(string.Empty);
     }
 
+    public ICommand SaveSceneToFolderCommand { get; }
     public ICommand GenerateCodeCommand { get; }
     public ICommand RunCodeCommand { get; }
     public ICommand LoadCodeFromFileCommand { get; }
@@ -155,7 +166,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     {
         get
         {
-            string current = _project != null ? _activeFile ?? string.Empty : ScriptDocument.DefaultSceneFile;
+            string current = _activeFile ?? string.Empty;
             return _errors
                 .Where(e => e.Line > 0 && string.Equals(NormalizeErrorPath(e.FilePath), current, StringComparison.OrdinalIgnoreCase))
                 .Select(e => e.Line)
@@ -165,7 +176,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     }
 
     private string NormalizeErrorPath(string path) =>
-        _project != null && !string.IsNullOrEmpty(path) ? _project.ToRelativePath(path) : path;
+        !string.IsNullOrEmpty(path) ? _project.ToRelativePath(path) : path;
 
     private void SetErrors(IReadOnlyList<ScriptDiagnostic> errors)
     {
@@ -180,7 +191,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     public void GoToFirstError()
     {
         var first = _errors.FirstOrDefault(e => !string.IsNullOrEmpty(e.FilePath));
-        if (first == null || _project == null) return;
+        if (first == null) return;
         string file = NormalizeErrorPath(first.FilePath);
         if (_documents.ContainsKey(file) && !string.Equals(file, _activeFile, StringComparison.OrdinalIgnoreCase))
         {
@@ -202,16 +213,24 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// <summary>Cria um arquivo de peça na cena, abre no editor e reexecuta.</summary>
     public async Task CreateFileAsync()
     {
-        if (_project == null)
-        {
-            _cadViewModel.StatusText = "Abra ou crie uma cena (pasta) para adicionar arquivos.";
-            return;
-        }
-
         string relative;
+        string text;
         try
         {
-            relative = SceneProjectTemplate.CreatePartFile(_project, NewFileName);
+            if (_project.IsInMemory)
+            {
+                // Cena virtual: o arquivo só existe aqui.
+                var file = SceneProjectTemplate.PartFile(_project, NewFileName);
+                if (_documents.ContainsKey(file.FilePath))
+                    throw new InvalidOperationException($"O arquivo '{file.FilePath}' já existe.");
+                (relative, text) = (file.FilePath, file.Text);
+            }
+            else
+            {
+                relative = SceneProjectTemplate.CreatePartFile(_project, NewFileName);
+                text = File.ReadAllText(_project.ToFullPath(relative));
+                _diskTexts[relative] = text;
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
         {
@@ -219,9 +238,8 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             return;
         }
 
-        string text = File.ReadAllText(_project.ToFullPath(relative));
+        SyncActiveDocument();
         _documents[relative] = text;
-        _diskTexts[relative] = text;
         RefreshFileList();
         SwitchActiveFile(relative);
         NewFileName = string.Empty;
@@ -229,7 +247,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         await RunCodeAsync();
     }
 
-    private string _generatedCSharpCode = "// Pressione 'Atualizar Código' para gerar o C#.";
+    private string _generatedCSharpCode = string.Empty;
     public string GeneratedCSharpCode
     {
         get => _generatedCSharpCode;
@@ -246,12 +264,16 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// <summary>Arquivos da cena aberta (relativos à pasta), para o seletor do editor.</summary>
     public ObservableCollection<string> ProjectFiles { get; } = new();
 
-    public SceneProject? Project => _project;
-    public bool IsProjectOpen => _project != null;
-    public string? ProjectName => _project?.Name;
+    /// <summary>A cena aberta: uma pasta ou a cena virtual (<see cref="SceneProject.IsInMemory"/>). Nunca nula.</summary>
+    public SceneProject Project => _project;
 
-    /// <summary>Arquivo de entrada da cena (o único com statements top-level): Cena.cs numa cena de arquivo único.</summary>
-    public string EntryFile => _project != null ? _entryFile : ScriptDocument.DefaultSceneFile;
+    /// <summary>A cena tem pasta (false na cena virtual, que só existe na memória).</summary>
+    public bool IsSceneOnDisk => !_project.IsInMemory;
+
+    public string ProjectName => _project.Name;
+
+    /// <summary>Arquivo de entrada da cena (o único com statements top-level).</summary>
+    public string EntryFile => _entryFile;
 
     /// <summary>Fontes atuais de todos os arquivos da cena (com o texto ainda não salvo do editor), para dar contexto à IA.</summary>
     public IReadOnlyList<ScriptDocument> GetSceneDocuments() => CurrentDocuments();
@@ -262,7 +284,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         get => _activeFile;
         set
         {
-            if (_project == null || value == null || string.Equals(value, _activeFile, StringComparison.OrdinalIgnoreCase)) return;
+            if (value == null || string.Equals(value, _activeFile, StringComparison.OrdinalIgnoreCase)) return;
             if (!_documents.ContainsKey(value)) return;
             SwitchActiveFile(value);
         }
@@ -271,6 +293,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     public async Task NewSceneAsync()
     {
         if (_filePickerService == null) return;
+        if (!await ConfirmDiscardInMemoryAsync()) return;
         var folder = await _filePickerService.OpenFolderAsync("Escolha uma pasta vazia para a nova cena");
         if (string.IsNullOrEmpty(folder)) return;
 
@@ -284,19 +307,29 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             return;
         }
 
-        await OpenProjectAsync(folder);
+        await OpenProjectCoreAsync(folder);
     }
 
     public async Task OpenSceneAsync()
     {
         if (_filePickerService == null) return;
+        if (!await ConfirmDiscardInMemoryAsync()) return;
         var folder = await _filePickerService.OpenFolderAsync("Abrir pasta da cena");
         if (string.IsNullOrEmpty(folder)) return;
-        await OpenProjectAsync(folder);
+        await OpenProjectCoreAsync(folder);
     }
 
-    /// <summary>Abre a cena da pasta, passa a observá-la e executa.</summary>
+    /// <summary>
+    /// Abre a cena da pasta, passa a observá-la e executa. Sai da cena virtual atual: se ela tem mudanças,
+    /// pergunta antes (<see cref="ConfirmDiscardInMemoryAsync"/>).
+    /// </summary>
     public async Task OpenProjectAsync(string folder)
+    {
+        if (!await ConfirmDiscardInMemoryAsync()) return;
+        await OpenProjectCoreAsync(folder);
+    }
+
+    private async Task OpenProjectCoreAsync(string folder)
     {
         SceneProject project;
         IReadOnlyList<ScriptDocument> documents;
@@ -314,32 +347,127 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             return;
         }
 
-        CloseProject();
+        ReplaceScene(project, documents);
+        StartWatcher();
+
+        _lastSceneProvider.SetLastScenePath(folder);
+        OnPropertyChanged(nameof(ShowLoadLastSceneButton));
+
+        await RunCodeAsync();
+    }
+
+    /// <summary>
+    /// Troca a cena aberta (pasta ou virtual) pelos documentos dados, sem executar: para o watcher, limpa
+    /// o estado da anterior e abre o arquivo de entrada.
+    /// </summary>
+    private void ReplaceScene(SceneProject project, IReadOnlyList<ScriptDocument> documents)
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        _reloadTimer?.Dispose();
+        _reloadTimer = null;
+
         _project = project;
+        _documents.Clear();
+        _diskTexts.Clear();
+        _inMemoryBaseline.Clear();
+        _crossFileUndo.Clear();
+        _crossFileRedo.Clear();
+        _activeFile = null;
         foreach (var doc in documents)
         {
             _documents[doc.FilePath] = doc.Text;
-            _diskTexts[doc.FilePath] = doc.Text;
+            if (project.IsInMemory) _inMemoryBaseline[doc.FilePath] = doc.Text;
+            else _diskTexts[doc.FilePath] = doc.Text;
         }
 
         _entryFile = SceneProject.FindEntryFile(documents);
         if (!_documents.ContainsKey(_entryFile))
         {
             _documents[_entryFile] = string.Empty;
+            if (project.IsInMemory) _inMemoryBaseline[_entryFile] = string.Empty;
         }
 
         RefreshFileList();
         SwitchActiveFile(_entryFile);
-        StartWatcher();
-
-        _lastSceneProvider.SetLastScenePath(folder);
 
         OnPropertyChanged(nameof(Project));
-        OnPropertyChanged(nameof(IsProjectOpen));
+        OnPropertyChanged(nameof(IsSceneOnDisk));
         OnPropertyChanged(nameof(ProjectName));
-        OnPropertyChanged(nameof(ShowLoadLastSceneButton));
+        OnPropertyChanged(nameof(HasInMemoryChanges));
+    }
 
-        await RunCodeAsync();
+    // ---------------------------------------------------------------- Cena virtual
+
+    /// <summary>
+    /// Abre uma cena virtual nova, só na memória, com <c>Cena.cs</c> = <paramref name="entryText"/>. É a cena
+    /// do app quando nenhuma pasta foi aberta: tem arquivos, <c>Pecas/</c> e biblioteca como uma pasta, mas
+    /// nada vai para o disco. Não executa.
+    /// </summary>
+    public void OpenInMemoryScene(string entryText)
+    {
+        ReplaceScene(SceneProject.InMemory(), new[] { new ScriptDocument(SceneProject.DefaultEntryFile, entryText) });
+        OnPropertyChanged(nameof(ShowLoadLastSceneButton));
+    }
+
+    /// <summary>A cena é virtual e algum arquivo difere de como ela nasceu (ou foi criado depois).</summary>
+    public bool HasInMemoryChanges
+    {
+        get
+        {
+            if (!_project.IsInMemory) return false;
+            SyncActiveDocument();
+            return _documents.Count != _inMemoryBaseline.Count
+                || _documents.Any(kv => !_inMemoryBaseline.TryGetValue(kv.Key, out var start) || start != kv.Value);
+        }
+    }
+
+    /// <summary>
+    /// Antes de sair da cena virtual: true se pode seguir (sem mudanças, sem quem pergunte, ou o usuário
+    /// aceitou descartar).
+    /// </summary>
+    public async Task<bool> ConfirmDiscardInMemoryAsync()
+    {
+        if (_confirmationService == null || !HasInMemoryChanges) return true;
+        return await _confirmationService.ConfirmAsync(
+            "Descartar a cena temporária?",
+            "A cena temporária só existe na memória e tem mudanças que não foram salvas. " +
+            "Para guardá-la, cancele e use \"Salvar cena em pasta…\".",
+            "Descartar",
+            "Cancelar");
+    }
+
+    /// <summary>
+    /// "Salvar cena em pasta…": grava os arquivos da cena virtual numa pasta vazia (com .csproj, AGENTS.md…,
+    /// como a Nova cena) e passa a trabalhar nela.
+    /// </summary>
+    public async Task SaveSceneToFolderAsync()
+    {
+        if (_filePickerService == null) return;
+        if (!_project.IsInMemory)
+        {
+            _cadViewModel.StatusText = $"A cena já está em disco: {_project.RootPath}";
+            return;
+        }
+        var folder = await _filePickerService.OpenFolderAsync("Escolha uma pasta vazia para salvar a cena");
+        if (string.IsNullOrEmpty(folder)) return;
+        await SaveSceneToFolderAsync(folder);
+    }
+
+    /// <summary>Grava a cena virtual em <paramref name="folder"/> (vazia ou inexistente) e a abre de lá.</summary>
+    public async Task SaveSceneToFolderAsync(string folder)
+    {
+        var documents = CurrentDocuments();
+        try
+        {
+            SceneProjectTemplate.CreateFrom(folder, SceneToolPaths.FromCurrentProcess(), documents);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            _cadViewModel.StatusText = $"✗ {ex.Message}";
+            return;
+        }
+        await OpenProjectCoreAsync(folder);
     }
 
     /// <summary>
@@ -374,37 +502,22 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             return;
         }
 
+        if (!await ConfirmDiscardInMemoryAsync()) return;
         _cadViewModel.StatusText = $"Abrindo {folder}…";
-        await OpenProjectAsync(folder);
+        await OpenProjectCoreAsync(folder);
     }
 
-    /// <summary>Só mostra o botão "Última" quando nada foi aberto/digitado ainda nesta sessão (estado inicial).</summary>
+    /// <summary>Só mostra o botão "Última" na cena virtual ainda intocada (estado inicial).</summary>
     public bool ShowLoadLastSceneButton =>
-        !IsProjectOpen && GeneratedCSharpCode.StartsWith("// Pressione") && HasLastScene;
+        _project.IsInMemory && !HasInMemoryChanges && HasLastScene;
 
     public bool HasLastScene => !string.IsNullOrEmpty(_lastSceneProvider.GetLastScenePath());
 
-    /// <summary>Volta ao modo de arquivo único (o texto atual do editor permanece).</summary>
+    /// <summary>Fecha a pasta e volta a uma cena virtual vazia (não executa nem pergunta).</summary>
     public void CloseProject()
     {
-        if (_project == null) return;
-
-        _watcher?.Dispose();
-        _watcher = null;
-        _reloadTimer?.Dispose();
-        _reloadTimer = null;
-
-        _project = null;
-        _documents.Clear();
-        _diskTexts.Clear();
-        _activeFile = null;
-        ProjectFiles.Clear();
-
-        OnPropertyChanged(nameof(Project));
-        OnPropertyChanged(nameof(IsProjectOpen));
-        OnPropertyChanged(nameof(ProjectName));
-        OnPropertyChanged(nameof(ActiveFile));
-        OnPropertyChanged(nameof(ShowLoadLastSceneButton));
+        if (_project.IsInMemory) return;
+        OpenInMemoryScene(string.Empty);
     }
 
     /// <summary>
@@ -414,7 +527,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     public async Task ReloadFromDiskAsync()
     {
         var project = _project;
-        if (project == null) return;
+        if (project.IsInMemory) return;
 
         SyncActiveDocument();
 
@@ -482,14 +595,11 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         var origin = FeatureOrigin.Of(feature);
         if (origin == null || string.IsNullOrEmpty(origin.FilePath)) return;
 
-        if (_project != null)
+        string file = _project.ToRelativePath(origin.FilePath);
+        if (!_documents.ContainsKey(file)) return;
+        if (!string.Equals(file, _activeFile, StringComparison.OrdinalIgnoreCase))
         {
-            string file = _project.ToRelativePath(origin.FilePath);
-            if (!_documents.ContainsKey(file)) return;
-            if (!string.Equals(file, _activeFile, StringComparison.OrdinalIgnoreCase))
-            {
-                SwitchActiveFile(file);
-            }
+            SwitchActiveFile(file);
         }
 
         if (feature is PartInstance && origin.Line > 0)
@@ -561,8 +671,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             return;
         }
 
-        // Numa cena de arquivo único o documento é sempre o padrão; num projeto, o arquivo aberto.
-        string activeFile = _project == null ? ScriptDocument.DefaultSceneFile : (_activeFile ?? string.Empty);
+        string activeFile = _activeFile ?? string.Empty;
 
         PartSolidSpans = traced.Inputs
             .SelectMany(input => input.Spans)
@@ -610,7 +719,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
 
     private void SyncActiveDocument()
     {
-        if (_project != null && _activeFile != null)
+        if (_activeFile != null)
         {
             _documents[_activeFile] = GeneratedCSharpCode;
         }
@@ -619,7 +728,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// <summary>Código gerado por ferramentas e pela IA vai sempre para o arquivo de entrada da cena.</summary>
     private void EnsureEntryDocumentActive()
     {
-        if (_project != null && !string.Equals(_activeFile, _entryFile, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(_activeFile, _entryFile, StringComparison.OrdinalIgnoreCase))
         {
             if (!_documents.ContainsKey(_entryFile)) _documents[_entryFile] = string.Empty;
             SwitchActiveFile(_entryFile);
@@ -636,10 +745,13 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         OnPropertyChanged(nameof(ActiveFile));
     }
 
-    /// <summary>Grava no disco os arquivos cujo texto difere do último conteúdo lido/gravado.</summary>
+    /// <summary>
+    /// Grava no disco os arquivos cujo texto difere do último conteúdo lido/gravado. Na cena virtual não
+    /// há disco: não faz nada.
+    /// </summary>
     private bool SaveDocumentsToDisk()
     {
-        if (_project == null) return true;
+        if (_project.IsInMemory) return true;
         try
         {
             foreach (var (file, text) in _documents)
@@ -663,7 +775,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
 
     private void StartWatcher()
     {
-        if (_project == null) return;
+        if (_project.IsInMemory) return;
         try
         {
             _watcher = new FileSystemWatcher(_project.RootPath, "*.cs")
@@ -738,7 +850,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         SceneEvaluationResult result;
-        if (_project != null)
         {
             SyncActiveDocument();
             if (!SaveDocumentsToDisk()) return;
@@ -747,10 +858,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
                 .Select(kv => new ScriptDocument(kv.Key, kv.Value))
                 .ToList();
             result = await _sceneEvaluator.EvaluateAsync(documents);
-        }
-        else
-        {
-            result = await _sceneEvaluator.EvaluateAsync(GeneratedCSharpCode);
         }
         long evaluateMs = stopwatch.ElapsedMilliseconds;
 
@@ -789,9 +896,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             // RefreshProfiles já refaz a malha composta e a árvore, uma vez cada.
             _cadViewModel.RefreshProfiles();
             Console.WriteLine($"[Run] avaliação {evaluateMs} ms, geometria/árvore {stopwatch.ElapsedMilliseconds - evaluateMs} ms, {result.Features.Count} feature(s)");
-            string done = _project != null
-                ? $"✓ {_project.Name}: {result.Features.Count} feature(s) em {_documents.Count} arquivo(s)"
-                : $"✓ Código executado: {result.Features.Count} feature(s)";
+            string done = $"✓ {_project.Name}: {result.Features.Count} feature(s) em {_documents.Count} arquivo(s)";
             _cadViewModel.StatusText = prepare.IsCompleted ? done : BuildingStatus(done);
             SetErrors(Array.Empty<ScriptDiagnostic>());
             RefreshPartTypes();
@@ -1247,7 +1352,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             return false;
         }
 
-        if (_project != null && !string.Equals(type.FilePath, _activeFile, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(type.FilePath, _activeFile, StringComparison.OrdinalIgnoreCase))
         {
             SwitchActiveFile(type.FilePath);
         }
@@ -1286,12 +1391,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             return;
         }
 
-        if (_project == null)
-        {
-            _cadViewModel.StatusText = "Abra ou crie uma cena (pasta) para inserir peças da biblioteca: elas são copiadas para Pecas/.";
-            return;
-        }
-
         var import = PartLibraryImporter.Plan(library, CurrentDocuments(), item.Name);
         if (import.Refusal != null)
         {
@@ -1307,7 +1406,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         }
 
         EnsureEntryDocumentActive();
-        string entry = GeneratedCSharpCode.StartsWith("// Pressione") ? string.Empty : GeneratedCSharpCode;
+        string entry = GeneratedCSharpCode;
         var changes = import.NewFiles
             .Append(new ScriptDocument(_entryFile, PartSourceEditor.InsertTopLevelStatement(entry, statement)))
             .ToList();
@@ -1351,11 +1450,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         string warnings = string.Empty;
         if (item.Source == PartLibrarySource.Library)
         {
-            if (_project == null)
-            {
-                _cadViewModel.StatusText = "Abra ou crie uma cena (pasta) para usar vazios da biblioteca: eles são copiados para Pecas/.";
-                return;
-            }
             var import = PartLibraryImporter.Plan(library, documents, item.Name);
             if (import.Refusal != null)
             {
@@ -1380,7 +1474,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         }
 
         var partFile = insertion.Changes[^1].FilePath;
-        if (_project != null && !string.Equals(_activeFile, partFile, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(_activeFile, partFile, StringComparison.OrdinalIgnoreCase))
         {
             SwitchActiveFile(partFile);
         }
@@ -1409,12 +1503,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// </summary>
     public async Task UpdatePartFromLibraryAsync(string typeName, IReadOnlyList<ScriptDocument> library)
     {
-        if (_project == null)
-        {
-            _cadViewModel.StatusText = "Abra ou crie uma cena (pasta) para atualizar peças da biblioteca.";
-            return;
-        }
-
         var update = PartLibrarySync.PlanUpdate(CurrentDocuments(), library, typeName);
         if (update.Refusal != null)
         {
@@ -1437,11 +1525,11 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     private async Task InsertStatementAsync(string statement, string typeName, string statusSuffix = "")
     {
         EnsureEntryDocumentActive();
-        string current = GeneratedCSharpCode.StartsWith("// Pressione") ? string.Empty : GeneratedCSharpCode;
+        string current = GeneratedCSharpCode;
 
         _history.SaveState(GeneratedCSharpCode);
         GeneratedCSharpCode = PartSourceEditor.InsertTopLevelStatement(current, statement);
-        if (_project != null && _activeFile != null) _documents[_activeFile] = GeneratedCSharpCode;
+        if (_activeFile != null) _documents[_activeFile] = GeneratedCSharpCode;
 
         await RunCodeAsync();
         if (HasErrors) return;
@@ -1485,10 +1573,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// <summary>Fontes atuais da cena (com o texto ainda não salvo do editor).</summary>
     private IReadOnlyList<ScriptDocument> CurrentDocuments()
     {
-        if (_project == null)
-        {
-            return new[] { new ScriptDocument(ScriptDocument.DefaultSceneFile, GeneratedCSharpCode) };
-        }
         SyncActiveDocument();
         return _documents
             .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
@@ -1496,34 +1580,25 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             .ToList();
     }
 
-    private string SourceFileOf(SourceOrigin origin) =>
-        _project != null ? _project.ToRelativePath(origin.FilePath) : ScriptDocument.DefaultSceneFile;
+    private string SourceFileOf(SourceOrigin origin) => _project.ToRelativePath(origin.FilePath);
 
     /// <summary>Caminho de <see cref="SourceOrigin.FilePath"/> no formato de <see cref="GetSceneDocuments"/>.</summary>
-    public string ToSceneRelativePath(string path) =>
-        _project != null ? _project.ToRelativePath(path) : ScriptDocument.DefaultSceneFile;
+    public string ToSceneRelativePath(string path) => _project.ToRelativePath(path);
 
     private string? GetDocumentText(string file)
     {
-        if (_project == null)
-        {
-            return string.Equals(file, ScriptDocument.DefaultSceneFile, StringComparison.OrdinalIgnoreCase) ? GeneratedCSharpCode : null;
-        }
         if (string.Equals(file, _activeFile, StringComparison.OrdinalIgnoreCase)) return GeneratedCSharpCode;
         return _documents.TryGetValue(file, out var text) ? text : null;
     }
 
     private void SetDocumentText(string file, string text)
     {
-        if (_project == null || string.Equals(file, _activeFile, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(file, _activeFile, StringComparison.OrdinalIgnoreCase))
         {
             _history.SaveState(GeneratedCSharpCode);
             GeneratedCSharpCode = text;
         }
-        if (_project != null)
-        {
-            _documents[file] = text;
-        }
+        _documents[file] = text;
     }
 
     private void SelectFeatureByName(string name)
@@ -1617,7 +1692,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     }
 
     /// <summary>Arquivo mostrado no editor, como a compilação o conhece.</summary>
-    private string CurrentFile => _project != null ? _activeFile ?? _entryFile : ScriptDocument.DefaultSceneFile;
+    private string CurrentFile => _activeFile ?? _entryFile;
 
     public bool GoToDefinitionAt(int offset)
     {
@@ -1748,7 +1823,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// </summary>
     private void NavigateTo(CodeLocation location, bool takeFocus)
     {
-        if (_project != null && !string.Equals(location.FilePath, _activeFile, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(location.FilePath, _activeFile, StringComparison.OrdinalIgnoreCase))
         {
             if (!_documents.ContainsKey(location.FilePath)) return;
             SwitchActiveFile(location.FilePath);
@@ -1823,7 +1898,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// </summary>
     public async Task<string?> ConvertToPartAsync(IFeature feature, string typeName)
     {
-        if (_project == null) return "Abra a cena como pasta: a peça nova vai para Pecas/.";
         if (_sceneEvaluator == null) return "Evaluator não configurado.";
         if (feature is PartInstance) return "Este elemento já é uma peça.";
 
@@ -1912,7 +1986,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
             if (refusal == null)
             {
                 var partFile = insertion.Changes[^1].FilePath;
-                if (_project != null && !string.Equals(_activeFile, partFile, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(_activeFile, partFile, StringComparison.OrdinalIgnoreCase))
                 {
                     SwitchActiveFile(partFile);
                 }
@@ -1968,7 +2042,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         }
 
         var partFile = result.Changes.First(c => !string.Equals(c.FilePath, EntryFile, StringComparison.OrdinalIgnoreCase)).FilePath;
-        if (_project != null && !string.Equals(_activeFile, partFile, StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(_activeFile, partFile, StringComparison.OrdinalIgnoreCase))
         {
             SwitchActiveFile(partFile);
         }
@@ -1993,10 +2067,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     {
         EnsureEntryDocumentActive();
         _history.SaveState(GeneratedCSharpCode);
-        if (GeneratedCSharpCode.StartsWith("// Pressione"))
-        {
-            GeneratedCSharpCode = string.Empty;
-        }
 
         // O trecho começa numa linha nova: sem isto, ele grudava na última instrução quando o
         // arquivo não terminava em quebra de linha ("...Add(...);var fillet_x = ...").
@@ -2093,17 +2163,11 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
 
     /// <summary>
     /// Aplica de uma vez os arquivos devolvidos pela IA no modo multi-arquivo (cria os que ainda não
-    /// existem, ex.: uma peça nova em Pecas/) e reexecuta a cena uma única vez. Sem projeto aberto,
-    /// equivale a <see cref="ApplyExternalCode"/>.
+    /// existem, ex.: uma peça nova em Pecas/) e reexecuta a cena uma única vez.
     /// </summary>
     public async Task ApplyExternalChangesAsync(IReadOnlyList<ScriptDocument> changes)
     {
         if (changes.Count == 0) return;
-        if (_project == null)
-        {
-            await ApplyExternalCode(changes[^1].Text);
-            return;
-        }
 
         SyncActiveDocument();
         bool created = false;
@@ -2139,7 +2203,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     public async Task ApplySourceEditAsync(IReadOnlyList<ScriptDocument> changes)
     {
         if (changes.Count == 0) return;
-        if (_project != null && changes.Count == 1 && !string.Equals(changes[0].FilePath, _activeFile, StringComparison.OrdinalIgnoreCase))
+        if (changes.Count == 1 && !string.Equals(changes[0].FilePath, _activeFile, StringComparison.OrdinalIgnoreCase))
         {
             SwitchActiveFile(changes[0].FilePath);
         }
@@ -2149,7 +2213,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     /// <summary>Como <see cref="ApplyExternalChangesAsync"/>, mas com um Ctrl+Z que desfaz os arquivos todos juntos.</summary>
     public async Task ApplyCrossFileChangesAsync(IReadOnlyList<ScriptDocument> changes)
     {
-        if (_project != null && changes.Count > 1)
+        if (changes.Count > 1)
         {
             SyncActiveDocument();
             var before = changes.ToDictionary(c => c.FilePath, c => _documents.TryGetValue(c.FilePath, out var t) ? t : string.Empty,
@@ -2169,7 +2233,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
 
     private bool TryUndoCrossFile()
     {
-        if (_project == null || !_crossFileUndo.TryPeek(out var edit) || !DocumentsAre(edit.After)) return false;
+        if (!_crossFileUndo.TryPeek(out var edit) || !DocumentsAre(edit.After)) return false;
         _crossFileUndo.Pop();
         foreach (var (file, text) in edit.Before)
         {
@@ -2188,7 +2252,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
 
     private bool TryRedoCrossFile()
     {
-        if (_project == null || !_crossFileRedo.TryPeek(out var edit) || !DocumentsAre(edit.Before)) return false;
+        if (!_crossFileRedo.TryPeek(out var edit) || !DocumentsAre(edit.Before)) return false;
         _crossFileRedo.Pop();
         foreach (var (file, text) in edit.After)
         {

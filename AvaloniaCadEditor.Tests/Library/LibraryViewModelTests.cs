@@ -77,10 +77,27 @@ public class LibraryViewModelTests
         library.Rows.Should().BeEmpty();
         library.EmptyMessage.Should().Contain("Nenhuma peça");
 
-        library.SearchText = string.Empty;
-        library.IsFilterScene = true;
-        library.Rows.Should().BeEmpty("a cena do modelo não declara peças");
-        library.EmptyMessage.Should().Contain("A cena não declara peças");
+    }
+
+    [Fact]
+    public async Task Lista_NaoMostraAsPecasDaCena()
+    {
+        using var folder = new SceneTestFolder();
+        folder.CreateScene();
+        folder.Write("Pecas/Espacador.cs", """
+            /// <summary>Espaçador só da cena.</summary>
+            public sealed record Espacador(double Altura = 5) : Part
+            {
+                protected override IFeature Build() => new BoxFeature(Point3D.Origin, 10, 10, Altura) { Name = "corpo" };
+            }
+            """);
+        var vm = CreateViewModel();
+        await vm.ScriptEditor.OpenProjectAsync(folder.Root);
+        var (library, _) = CreateLibrary(vm);
+
+        library.Items.Select(i => i.Name).Should().BeEquivalentTo(new[] { "CarrinhoTeste", "TrilhoTeste" },
+            "peça da cena não é biblioteca: vai para lá pelo botão direito, se o usuário quiser");
+        library.Items.Should().OnlyContain(i => i.Item.Source == PartLibrarySource.Library);
     }
 
     [Fact]
@@ -127,9 +144,8 @@ public class LibraryViewModelTests
         vm.ScriptEditor.HasErrors.Should().BeFalse(vm.ScriptEditor.ErrorSummary);
         vm.StatusText.Should().Contain("copiado da biblioteca").And.Contain("Pecas/TrilhoTeste.cs");
 
-        // A peça agora é da cena: aparece em "Nesta cena", e a da biblioteca ganha a marca "na cena".
-        library.Items.Should().Contain(i => i.Item.Source == PartLibrarySource.Scene && i.Name == "CarrinhoTeste");
-        library.Items.Single(i => i.Item.Source == PartLibrarySource.Library && i.Name == "CarrinhoTeste").Tag.Should().Be("na cena");
+        // A peça agora também está na cena: a da biblioteca ganha a marca "na cena".
+        library.Items.Single(i => i.Name == "CarrinhoTeste").Tag.Should().Be("na cena");
 
         vm.ScriptEditor.Undo();
         await WaitUntil(() => !vm.Sketch.Features.OfType<PartInstance>().Any());
@@ -143,13 +159,38 @@ public class LibraryViewModelTests
     }
 
     [Fact]
-    public async Task Inserir_DaBibliotecaSemCenaAberta_PedeUmaCena()
+    public async Task Inserir_DaBibliotecaSemPasta_CopiaParaACenaVirtual_EditarEEnviarVoltaParaABiblioteca()
     {
         var vm = CreateViewModel();
-        var (library, _) = CreateLibrary(vm);
+        var (library, store) = CreateLibrary(vm);
+        vm.ScriptEditor.IsSceneOnDisk.Should().BeFalse("sem pasta aberta o app está na cena virtual");
 
+        library.Selected!.Name.Should().Be("CarrinhoTeste");
         library.InsertCommand.Execute(null);
-        await WaitUntil(() => vm.StatusText.Contains("Abra ou crie uma cena"));
+        await WaitUntil(() => vm.Sketch.Features.OfType<PartInstance>().Any());
+
+        var scene = vm.ScriptEditor.GetSceneDocuments();
+        scene.Single(d => d.FilePath == "Pecas/CarrinhoTeste.cs").Text.Should().Be(Carrinho);
+        scene.Single(d => d.FilePath == "Pecas/TrilhoTeste.cs").Text.Should().Be(Trilho, "a dependência vai junto");
+        scene.Single(d => d.FilePath == "Cena.cs").Text.Should().Contain("Add(new CarrinhoTeste(), at: Placement.At(");
+        vm.ScriptEditor.HasErrors.Should().BeFalse(vm.ScriptEditor.ErrorSummary);
+        vm.ScriptEditor.ProjectFiles.Should().Contain("Pecas/CarrinhoTeste.cs");
+        vm.SelectionService.SelectedObject.Should().BeAssignableTo<PartInstance>();
+        vm.ScriptEditor.HasInMemoryChanges.Should().BeTrue();
+
+        // Editar a cópia na cena virtual e mandar de volta: a biblioteca recebe a versão nova.
+        vm.ScriptEditor.ActiveFile = "Pecas/CarrinhoTeste.cs";
+        vm.ScriptEditor.GeneratedCSharpCode = vm.ScriptEditor.GeneratedCSharpCode.Replace("Largura = 20", "Largura = 22");
+        await vm.ScriptEditor.RunCodeAsync();
+        vm.ScriptEditor.HasErrors.Should().BeFalse(vm.ScriptEditor.ErrorSummary);
+        library.Refresh();
+        var alterada = library.Items.Single(i => i.Name == "CarrinhoTeste");
+        alterada.Tag.Should().Be("alterada");
+        alterada.CanSendToLibrary.Should().BeTrue();
+
+        await library.SendToLibraryAsync("CarrinhoTeste");
+
+        store.ReadDocuments().Single(d => d.FilePath == "Guias lineares/CarrinhoTeste.cs").Text.Should().Contain("Largura = 22");
     }
 
     private static async Task WaitUntil(Func<bool> condition)

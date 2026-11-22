@@ -61,6 +61,8 @@
   <data name="NewScene" xml:space="preserve"><value>New</value></data>
   <data name="OpenScene" xml:space="preserve"><value>Open</value></data>
   <data name="LoadLastScene" xml:space="preserve"><value>Last</value></data>
+  <data name="SaveSceneToFolder" xml:space="preserve"><value>Save to folder</value></data>
+  <data name="SaveSceneToFolderTooltip" xml:space="preserve"><value>This scene lives only in memory. Save its files (Cena.cs, Pecas/...) to an empty folder and keep working there</value></data>
   <data name="NewFileWatermark" xml:space="preserve"><value>New part file</value></data>
   <data name="NewFileTooltip" xml:space="preserve"><value>Create Pecas/&lt;name&gt;.cs with a part template (e.g. Bracket or Pecas/Bracket)</value></data>
   <data name="SceneErrorTitle" xml:space="preserve"><value>⚠ Scene error: showing the last model that ran successfully</value></data>
@@ -98,6 +100,7 @@
   <data name="DraftingResetTip" xml:space="preserve"><value>Remove manual dimensions and show hidden ones again (this view)</value></data>
   <data name="MirrorMenu" xml:space="preserve"><value>Mirror</value></data>
   <data name="MirrorCopyMenu" xml:space="preserve"><value>Mirror copy</value></data>
+  <data name="SendToLibraryMenu" xml:space="preserve"><value>Enviar para a biblioteca</value></data>
   <data name="MirrorInX" xml:space="preserve"><value>In X (through selection center)</value></data>
   <data name="MirrorInY" xml:space="preserve"><value>In Y (through selection center)</value></data>
   <data name="MirrorInZ" xml:space="preserve"><value>In Z (through selection center)</value></data>

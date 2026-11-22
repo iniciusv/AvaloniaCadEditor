@@ -27,23 +27,13 @@
         <Style Selector="Border.cutter TextBlock">
             <Setter Property="Foreground" Value="#E07A77" />
         </Style>
-        <Style Selector="RadioButton.chip">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Padding" Value="8,2" />
-            <Setter Property="Margin" Value="0,0,4,0" />
-        </Style>
     </UserControl.Styles>
 
-    <!-- De cima para baixo: busca e origens, lista por categoria, detalhe da peça escolhida -->
+    <!-- De cima para baixo: busca e pasta, lista por categoria, detalhe da peça escolhida -->
     <Grid Background="#1E1E1E" RowDefinitions="Auto,*,4,Auto">
         <StackPanel Grid.Row="0" Margin="6" Spacing="6">
             <TextBox Text="{Binding SearchText, Mode=TwoWay}" Watermark="Buscar: nome, medida ou descrição (ex.: mgn, m3, 2020)"
                      FontSize="12" Height="26" />
-            <WrapPanel Orientation="Horizontal">
-                <RadioButton Classes="chip" GroupName="libsrc" Content="Todas" IsChecked="{Binding IsFilterAll, Mode=TwoWay}" />
-                <RadioButton Classes="chip" GroupName="libsrc" Content="Nesta cena" IsChecked="{Binding IsFilterScene, Mode=TwoWay}" />
-                <RadioButton Classes="chip" GroupName="libsrc" Content="Minha biblioteca" IsChecked="{Binding IsFilterLibrary, Mode=TwoWay}" />
-            </WrapPanel>
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                 <TextBlock Grid.Column="0" Text="{Binding LibraryPath}" Foreground="#8A8A8A" FontSize="10"
                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding LibraryPath}" />
@@ -172,7 +162,7 @@
                     <Button Content="{Binding SendLabel}" IsVisible="{Binding CanSendToLibrary}"
                             Command="{Binding $parent[views:LibraryView].((vm:LibraryViewModel)DataContext).SendToLibraryCommand}"
                             FontSize="12" Padding="10,5" Margin="0,0,6,6"
-                            ToolTip.Tip="Grava a peça da cena (e as de que ela depende) na pasta da biblioteca. Peça nova vai para Projetos/(nome da cena)" />
+                            ToolTip.Tip="Grava a cópia da cena (e as peças de que ela depende) por cima da versão da biblioteca" />
                     <Button Content="Citar no chat"
                             Command="{Binding $parent[views:LibraryView].((vm:LibraryViewModel)DataContext).CiteCommand}"
                             FontSize="12" Padding="10,5" Margin="0,0,6,6"

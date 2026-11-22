@@ -30,6 +30,26 @@ public partial class MainWindow : Window
         };
     }
 
+    private bool _closeConfirmed;
+
+    /// <summary>
+    /// A cena virtual só existe na memória: fechar com mudanças pergunta antes
+    /// (<see cref="SceneScriptViewModel.ConfirmDiscardInMemoryAsync"/>).
+    /// </summary>
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closeConfirmed || e.Cancel) return;
+        if (DataContext is not CadViewModel { ScriptEditor: { HasInMemoryChanges: true } script }) return;
+
+        e.Cancel = true;
+        if (await script.ConfirmDiscardInMemoryAsync())
+        {
+            _closeConfirmed = true;
+            Close();
+        }
+    }
+
     private void Viewport_PointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
     {
         // Modo "Cotar" do desenho: o clique escolhe pontos de cota em vez de selecionar.
