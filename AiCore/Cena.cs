@@ -659,6 +659,12 @@ var espacador = Add(espacadorPeca, at: Placement.At(180.11328 - espacadorPeca.Es
 // --- Bloco de fixação 30 x 20 x 20 com três furos passantes para M4 (dois em Z, um em Y) ---
 var bloco_fixacao_m4 = Add(new BlocoFixacaoM4(), at: Placement.At(65.1118, -265.5, 40), name: "bloco_fixacao_m4");
 // --- Bloco de fixação da ponta 30 x 20 x 20 para M3 com rebaixo de 3 mm nas duas bocas: dois furos em Z num lado, o furo em Y no outro ---
-var bloco_fixacao_ponta_m3 = Add(new BlocoFixacaoPontaM3(), at: Placement.At(105.1118, -265.5, 40), name: "bloco_fixacao_ponta_m3");
-Add(new KnobParafusoM3(Altura: 5), at: Placement.At(243.784546, 30.128352, 0));
-Add(new KnobPorcaM3(), at: Placement.At(271, 41, 0));
+var bloco_fixacao_ponta_m3 = Add(new BlocoFixacaoPontaM3(), at: Placement.At(165.1118, -265.5, 40), name: "bloco_fixacao_ponta_m3");
+// --- Chapa que emenda a extrusão do topo B na vertical traseira B, pela face externa (+X) das duas ---
+// A chapa é desenhada deitada (furos em Z). O giro de +90° em Y põe o Z local (espessura) em +X, para fora dos
+// perfis, e o X local (comprimento) em −Z, descendo do topo. A origem dela vai para a face externa da vertical,
+// rente à face de trás (o z local da vertical deitada vai para −Y, então z = Altura é a face −Y), no topo da
+// extrusão do topo, que fica uma altura de perfil acima da vertical.
+var deitarChapaEmenda = Placement.Rotation(Vector3D.UnitY, 90);
+var topoChapaEmendaTopoTraseiraB = extrusao_2020_trilho_z_b_traseira.ToWorld(new Point3D(extrusaoTrilhoZPeca.Largura, extrusaoTrilhoZPeca.Comprimento + extrusaoBaseYPeca.Altura, extrusaoTrilhoZPeca.Altura));
+var chapa_emenda_topo_traseira_b = Add(new ChapaEmendaTopoTraseira(), at: deitarChapaEmenda.Then(Placement.At(topoChapaEmendaTopoTraseiraB)), name: "chapa_emenda_topo_traseira_b", color: "#00CC6A");
