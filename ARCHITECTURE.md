@@ -231,7 +231,6 @@ de todo o resto. Falha segura: fingerprint `null` = sem cache, nunca cache errad
 | `MathGeometryEngine` | Infrastructure | implementação 2D real |
 | `OpenCascadeGeometryKernel` | Infrastructure | implementação 3D real (a usada) |
 | `PureMathGeometryKernel` | Infrastructure | kernel 3D alternativo sem OCCT |
-| `DummyGeometryEngine` | Infrastructure | stub |
 
 ---
 
@@ -366,7 +365,6 @@ crescem a cada feature: as regras novas já nascem fora deles (`Application/Edit
 - `GenerateCodeCommand` é um no-op — "O gerador foi castrado. O código agora é a fonte da
   verdade." ([`SceneScriptViewModel.cs:76`](AvaloniaCadEditor.UI/ViewModels/SceneScriptViewModel.cs#L76)).
   Continua sendo chamado em todo `RefreshSolidMesh` e tem botão na toolbar ("Atualizar código").
-- `MainViewModel` ainda é o "Welcome to Avalonia!" do template.
 - A pasta `AiCore.Avalonia` está vazia e fora do git (sobra local, sem projeto).
 - `PlanarTopologyService` é a única implementação de serviço que vive em `Domain/Services/`
   (as outras estão em `Infrastructure`).

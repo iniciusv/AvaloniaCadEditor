@@ -17,7 +17,7 @@ a IA ou em `~/.claude/plans/`, onde se perdem.
 | [CadScriptRules.cs](../AvaloniaCadEditor.Application/Ai/CadScriptRules.cs) | **Fonte única** das regras do dialeto CadScript (alimenta o system prompt, o `.cad/api.md` e o `AGENTS.md`) |
 | [CadScriptApiReference.cs](../AvaloniaCadEditor.Application/Ai/CadScriptApiReference.cs) | Gera por reflexão a referência da API do CadScript |
 | [AiCore/.cad/api.md](../AiCore/.cad/api.md) | API do CadScript gerada automaticamente (não edite) |
-| [TestScene/AGENTS.md](../TestScene/AGENTS.md) | Instruções geradas para quem edita uma **cena** (o `CLAUDE.md` da cena só o importa) |
+| [SceneProjectTemplate.cs](../AvaloniaCadEditor.Application/Scenes/SceneProjectTemplate.cs) | Gera o `AGENTS.md` de cada pasta de cena (instruções para quem edita uma **cena**; o `CLAUDE.md` da cena só o importa), com o texto do `CadScriptRules`. O arquivo aparece ao criar ou abrir uma cena |
 
 ## Referências externas (copiadas para a execução dos planos)
 
