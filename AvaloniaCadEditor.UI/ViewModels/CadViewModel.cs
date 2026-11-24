@@ -1348,7 +1348,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 				RefreshSolidMesh();
 				ModelTree.RebuildTree();
 			}
-		});
+		}, ReportCommandFailure);
 
 		ExportStlCommand = new RelayCommand(async () =>
 		{
@@ -1359,7 +1359,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 			if (string.IsNullOrEmpty(path)) return;
 
 			await _stlService.ExportAsync(meshToExport, path, asBinary: true);
-		});
+		}, ReportCommandFailure);
 
 		ExportSketchUpCommand = new RelayCommand(async () =>
 		{
@@ -1376,7 +1376,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 			{
 				StatusText = $"✗ Exportar: não foi possível gravar o arquivo ({ex.Message}).";
 			}
-		});
+		}, ReportCommandFailure);
 
 		ReconstructMeshCommand = new RelayCommand(async () =>
 		{
@@ -1411,7 +1411,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 					StatusText = "✗ Deduce Solid: nenhum algoritmo encontrou um sólido com acurácia volumétrica suficiente (mínimo 50%).";
 				}
 			}
-		}, () => _selectionService.SelectedObject is ImportedMeshFeature);
+		}, ReportCommandFailure, () => _selectionService.SelectedObject is ImportedMeshFeature);
 
 		_selectionService.SelectionChanged += () =>
 		{
@@ -1949,6 +1949,13 @@ public partial class CadViewModel : INotifyPropertyChanged
 		// recomputed here - that only happens when the user explicitly asks for it - so this
 		// never adds cost to the hot edit/rebuild loop.
 		ReferenceGuides?.MarkStale();
+	}
+
+	/// <summary>Tratador de erro dos comandos assíncronos (importar, exportar, deduzir sólido): vai para o status.</summary>
+	private void ReportCommandFailure(Exception ex)
+	{
+		StatusText = $"✗ {ex.Message}";
+		Console.WriteLine($"[Comando] {ex}");
 	}
 
 	/// <summary>

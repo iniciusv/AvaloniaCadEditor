@@ -52,10 +52,10 @@ public sealed class LibraryViewModel : ObservableObject
         _uiInvoker = uiInvoker ?? (action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
 
         RefreshCommand = new RelayCommand(Refresh);
-        ChangeFolderCommand = new RelayCommand(async () => await ChangeFolderAsync());
-        InsertCommand = new RelayCommand(async () => await InsertAsync());
-        SendToLibraryCommand = new RelayCommand(async () => { if (_selected != null) await SendToLibraryAsync(_selected.Name); });
-        UpdateFromLibraryCommand = new RelayCommand(async () => { if (_selected != null) await UpdateFromLibraryAsync(_selected.Name); });
+        ChangeFolderCommand = new RelayCommand(ChangeFolderAsync, ReportFailure);
+        InsertCommand = new RelayCommand(InsertAsync, ReportFailure);
+        SendToLibraryCommand = new RelayCommand(async () => { if (_selected != null) await SendToLibraryAsync(_selected.Name); }, ReportFailure);
+        UpdateFromLibraryCommand = new RelayCommand(async () => { if (_selected != null) await UpdateFromLibraryAsync(_selected.Name); }, ReportFailure);
         CiteCommand = new RelayCommand(() => { if (_selected != null) CiteInChat?.Invoke(_selected.Item); });
         DrillCommand = new RelayCommand(BeginDrill);
 
@@ -64,6 +64,9 @@ public sealed class LibraryViewModel : ObservableObject
         _sceneDocuments = _script.GetSceneDocuments();
         Rebuild();
     }
+
+    /// <summary>Tratador de erro dos comandos assíncronos da aba: vai para o status.</summary>
+    private void ReportFailure(Exception ex) => _script.ReportStatus($"✗ {ex.Message}");
 
     public ICommand RefreshCommand { get; }
     public ICommand ChangeFolderCommand { get; }

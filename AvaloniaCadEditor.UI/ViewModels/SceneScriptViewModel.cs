@@ -79,7 +79,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         _uiInvoker = uiInvoker ?? (action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
         _lastSceneProvider = lastSceneProvider ?? new AvaloniaCadEditor.Infrastructure.Settings.JsonLastSceneProvider();
 
-        RunCodeCommand = new RelayCommand(async () => await RunCodeAsync());
+        RunCodeCommand = new RelayCommand(RunCodeAsync, ReportFailure);
 
         LoadCodeFromFileCommand = new RelayCommand(async () =>
         {
@@ -93,7 +93,7 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
                 await RunCodeAsync();
                 _cadViewModel.StatusText = $"✓ Modelo carregado de: {Path.GetFileName(path)}";
             }
-        });
+        }, ReportFailure);
 
         SaveCodeToFileCommand = new RelayCommand(async () =>
         {
@@ -104,16 +104,16 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
                 File.WriteAllText(path, GeneratedCSharpCode);
                 _cadViewModel.StatusText = $"✓ Modelo salvo em: {Path.GetFileName(path)}";
             }
-        });
+        }, ReportFailure);
 
-        SaveSceneToFolderCommand = new RelayCommand(async () => await ReportingFailureAsync(SaveSceneToFolderAsync));
-        NewSceneCommand = new RelayCommand(async () => await ReportingFailureAsync(NewSceneAsync));
-        OpenSceneCommand = new RelayCommand(async () => await ReportingFailureAsync(OpenSceneAsync));
-        LoadLastSceneCommand = new RelayCommand(async () => await ReportingFailureAsync(LoadLastSceneAsync));
-        CreateFileCommand = new RelayCommand(async () => await CreateFileAsync());
+        SaveSceneToFolderCommand = new RelayCommand(SaveSceneToFolderAsync, ReportFailure);
+        NewSceneCommand = new RelayCommand(NewSceneAsync, ReportFailure);
+        OpenSceneCommand = new RelayCommand(OpenSceneAsync, ReportFailure);
+        LoadLastSceneCommand = new RelayCommand(LoadLastSceneAsync, ReportFailure);
+        CreateFileCommand = new RelayCommand(CreateFileAsync, ReportFailure);
         GoToFirstErrorCommand = new RelayCommand(GoToFirstError);
-        InsertPartCommand = new RelayCommand(async () => await InsertPartAsync(SelectedPartType));
-        ConfirmRenameCommand = new RelayCommand(async () => await ConfirmRenameAsync());
+        InsertPartCommand = new RelayCommand(() => InsertPartAsync(SelectedPartType), ReportFailure);
+        ConfirmRenameCommand = new RelayCommand(ConfirmRenameAsync, ReportFailure);
         CancelRenameCommand = new RelayCommand(CancelRename);
         CloseReferencesCommand = new RelayCommand(CloseReferences);
 
@@ -466,20 +466,13 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     }
 
     /// <summary>
-    /// Roda a ação de um comando mostrando a falha no status. Os comandos são <c>async void</c>:
-    /// sem isto, uma exceção no meio do caminho só fazia o botão parecer não ter feito nada.
+    /// Tratador de erro dos comandos assíncronos: a falha vai para o status em vez de derrubar o app ou de
+    /// o botão só parecer não ter feito nada.
     /// </summary>
-    private async Task ReportingFailureAsync(Func<Task> action)
+    private void ReportFailure(Exception ex)
     {
-        try
-        {
-            await action();
-        }
-        catch (Exception ex)
-        {
-            _cadViewModel.StatusText = $"✗ {ex.Message}";
-            Console.WriteLine($"[Cena] {ex}");
-        }
+        _cadViewModel.StatusText = $"✗ {ex.Message}";
+        Console.WriteLine($"[Cena] {ex}");
     }
 
     /// <summary>Carrega a cena da última inicialização, se houver uma registrada e ela ainda existir.</summary>

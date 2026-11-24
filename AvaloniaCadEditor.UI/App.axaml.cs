@@ -62,7 +62,8 @@ public partial class App : Avalonia.Application
 			viewModel.AiChat = new AvaloniaCadEditor.UI.ViewModels.AiChatViewModel(viewModel, scriptEditor, evaluator, aiSettingsProvider, harness: harnessSettings);
 
 			var referenceGuideService = new AvaloniaCadEditor.Application.ReferenceGuides.ReferenceGuideService();
-			viewModel.ReferenceGuides = new AvaloniaCadEditor.UI.ReferenceGuides.ReferenceGuidesViewModel(referenceGuideService, () => viewModel.Sketch.Features);
+			viewModel.ReferenceGuides = new AvaloniaCadEditor.UI.ReferenceGuides.ReferenceGuidesViewModel(referenceGuideService, () => viewModel.Sketch.Features,
+				reportError: message => viewModel.StatusText = message);
 			viewModel.Drafting = new AvaloniaCadEditor.UI.Drafting.DraftingViewModel(viewModel,
 				new AvaloniaCadEditor.Infrastructure.Scripting.RoslynLeverProbeFactory());
 

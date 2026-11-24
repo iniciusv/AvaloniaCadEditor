@@ -36,16 +36,21 @@ public class PropertyInspectorViewModel : INotifyPropertyChanged
         _partCodeEditor = partCodeEditor ?? (() => null);
         _selectionService.SelectionChanged += RefreshProperties;
         _colorWriteTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
-        _colorWriteTimer.Tick += async (_, _) => await WritePartColorAsync();
+        // Evento de timer é async void: a falha vai para a nota da peça, não derruba o app.
+        _colorWriteTimer.Tick += async (_, _) =>
+        {
+            try { await WritePartColorAsync(); }
+            catch (Exception ex) { PartNote = ex.Message; }
+        };
         ResetPartColorCommand = new RelayCommand(() =>
         {
             _pendingColor = null;
             _colorWriteTimer.Stop();
             _colorWriteTimer.Start();
         });
-        RenameCommand = new RelayCommand(async () => await RenameAsync());
-        ConvertToPartCommand = new RelayCommand(async () => await ConvertToPartAsync());
-        MergeIntoPartCommand = new RelayCommand(async () => await MergeIntoPartAsync());
+        RenameCommand = new RelayCommand(RenameAsync, ex => NameError = ex.Message);
+        ConvertToPartCommand = new RelayCommand(ConvertToPartAsync, ex => ConvertError = ex.Message);
+        MergeIntoPartCommand = new RelayCommand(MergeIntoPartAsync, ex => MergeError = ex.Message);
         OpenPartDefinitionCommand = new RelayCommand(() =>
         {
             if (_selectionService.SelectedObject is PartInstance instance)

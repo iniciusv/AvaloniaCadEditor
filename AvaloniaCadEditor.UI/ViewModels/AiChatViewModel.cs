@@ -276,12 +276,12 @@ public class AiChatViewModel : INotifyPropertyChanged
 
         AddLocalProfileCommand = new RelayCommand(AddLocalProfile);
         RemoveProfileCommand = new RelayCommand(RemoveSelectedProfile, () => Profiles.Count > 1 && SelectedProfile != null);
-        RefreshModelsCommand = new RelayCommand(async () => await RefreshModelsAsync(), () => SelectedProfile != null);
+        RefreshModelsCommand = new RelayCommand(RefreshModelsAsync, ex => ModelsStatus = $"✗ {ex.Message}", () => SelectedProfile != null);
 
         LoadSettingsInputs();
         InitializeSession();
 
-        SendCommand = new RelayCommand(async () => await SendAsync(), () => IsAvailable && !IsBusy && !string.IsNullOrWhiteSpace(InputText));
+        SendCommand = new RelayCommand(SendAsync, ReportFailure, () => IsAvailable && !IsBusy && !string.IsNullOrWhiteSpace(InputText));
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy);
         NewConversationCommand = new RelayCommand(() =>
         {
@@ -627,6 +627,13 @@ public class AiChatViewModel : INotifyPropertyChanged
         return profile;
     }
 
+    /// <summary>Tratador de erro dos comandos assíncronos do chat (enviar, aplicar): vai para o status.</summary>
+    private void ReportFailure(Exception ex)
+    {
+        _cadViewModel.StatusText = $"✗ {ex.Message}";
+        Console.WriteLine($"[Chat] {ex}");
+    }
+
     private void RaiseCommandsCanExecuteChanged()
     {
         (SendCommand as RelayCommand)?.RaiseCanExecuteChanged();
@@ -699,7 +706,7 @@ public class AiChatViewModel : INotifyPropertyChanged
                         // Só a última resposta aplicada fica marcada; as demais podem ser reaplicadas.
                         foreach (var other in Messages) other.IsApplied = false;
                         item.IsApplied = true;
-                    });
+                    }, ReportFailure);
                 }
             }
 

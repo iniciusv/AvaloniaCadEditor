@@ -22,7 +22,7 @@ public sealed class PartParameterItem : INotifyPropertyChanged
         IsEditable = isEditable;
         Hint = hint;
         _apply = apply;
-        ApplyCommand = new RelayCommand(async () => await ApplyAsync());
+        ApplyCommand = new RelayCommand(ApplyAsync, ex => Error = ex.Message);
     }
 
     public string Name { get; }

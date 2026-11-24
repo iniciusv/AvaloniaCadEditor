@@ -11,6 +11,7 @@ using AvaloniaCadEditor.Domain.Entities;
 using AvaloniaCadEditor.Domain.Features;
 using AvaloniaCadEditor.Domain.ReferenceGuides;
 using AvaloniaCadEditor.Domain.ValueObjects;
+using AvaloniaCadEditor.UI.ViewModels;
 
 namespace AvaloniaCadEditor.UI.ReferenceGuides;
 
@@ -32,15 +33,18 @@ public sealed class ReferenceGuidesViewModel : INotifyPropertyChanged
     private readonly ReferenceGuideOptions _options;
     private CancellationTokenSource? _cts;
 
+    /// <param name="reportError">Para onde vai a falha de uma análise (em geral, a barra de status).</param>
     public ReferenceGuidesViewModel(
         IReferenceGuideService service,
         Func<IReadOnlyList<IFeature>> snapshotFeatures,
-        ReferenceGuideOptions? options = null)
+        ReferenceGuideOptions? options = null,
+        Action<string>? reportError = null)
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _snapshotFeatures = snapshotFeatures ?? throw new ArgumentNullException(nameof(snapshotFeatures));
         _options = options ?? new ReferenceGuideOptions();
-        AnalyzeCommand = new AsyncRelayCommand(AnalyzeAsync, () => !IsAnalyzing);
+        var report = reportError ?? (message => Console.WriteLine($"[Guias] {message}"));
+        AnalyzeCommand = new RelayCommand(AnalyzeAsync, ex => report($"✗ Guias de referência: {ex.Message}"), () => !IsAnalyzing);
     }
 
     private bool _isVisible;
@@ -159,7 +163,7 @@ public sealed class ReferenceGuidesViewModel : INotifyPropertyChanged
         }
     }
 
-    public AsyncRelayCommand AnalyzeCommand { get; }
+    public RelayCommand AnalyzeCommand { get; }
 
     /// <summary>Call after any scene rebuild. O(1): only raises a flag, never recomputes.</summary>
     public void MarkStale()
@@ -197,28 +201,4 @@ public sealed class ReferenceGuidesViewModel : INotifyPropertyChanged
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-}
-
-/// <summary>Minimal async ICommand, kept local to this feature to avoid changing the shared
-/// <see cref="AvaloniaCadEditor.UI.ViewModels.RelayCommand"/>.</summary>
-public sealed class AsyncRelayCommand : ICommand
-{
-    private readonly Func<Task> _execute;
-    private readonly Func<bool>? _canExecute;
-
-    public AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null)
-    {
-        _execute = execute ?? throw new ArgumentNullException(nameof(execute));
-        _canExecute = canExecute;
-    }
-
-    public event EventHandler? CanExecuteChanged;
-
-    public bool CanExecute(object? parameter) => _canExecute == null || _canExecute();
-
-    public async void Execute(object? parameter) => await ExecuteAsync();
-
-    public Task ExecuteAsync() => _execute();
-
-    public void RaiseCanExecuteChanged() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
 }
