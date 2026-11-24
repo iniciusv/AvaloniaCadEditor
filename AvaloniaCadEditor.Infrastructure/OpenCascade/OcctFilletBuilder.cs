@@ -49,7 +49,7 @@ internal static class OcctFilletBuilder
     /// demais para cortar uma a uma), para o kernel levar a <c>BuildProblems</c>.
     /// </para>
     /// </summary>
-    public static OcctShape Build(FilletFeature fillet, OcctShape baseShape, TessellationSettings settings, CancellationToken cancellation = default, Action<string>? warn = null)
+    public static OcctShape? Build(FilletFeature fillet, OcctShape? baseShape, TessellationSettings settings, CancellationToken cancellation = default, Action<string>? warn = null)
     {
         var currentShape = baseShape;
         if (currentShape == null || currentShape.IsNull) return null;

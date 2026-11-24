@@ -19,13 +19,14 @@ public class StlService : IStlService
             if (stream.Length < 84)
                 return TriangleMesh.Empty;
 
-            byte[] header = new byte[80];
-            stream.Read(header, 0, 80);
-            
+            // O cabeçalho binário não importa: só é pulado. ReadExactly, porque Read pode ler menos.
+            stream.ReadExactly(new byte[80]);
+
             using var reader = new BinaryReader(stream);
             uint numTriangles = reader.ReadUInt32();
-            
-            long expectedLength = 84 + (numTriangles * 50);
+
+            // Em long: em uint, um cabeçalho corrompido transbordaria e poderia "bater" com o tamanho.
+            long expectedLength = 84L + numTriangles * 50L;
             if (stream.Length == expectedLength)
             {
                 return ReadBinary(reader, numTriangles);

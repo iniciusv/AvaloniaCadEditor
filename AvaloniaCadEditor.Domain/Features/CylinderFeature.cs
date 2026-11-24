@@ -34,21 +34,8 @@ public class CylinderFeature : FeatureBase
     /// </summary>
     public static CylinderFeature FromWorkPlane(WorkPlane plane, Point3D localCenter, double radius, double height, string? name = null)
     {
-        // TODO: Need a Matrix4x4 transformation in WorkPlane to correctly map local to global.
-        // For now, simple translation based on WorkPlane origin and assuming normal is Z
-        // A complete implementation will multiply the localCenter by the Plane's transformation matrix.
-        
-        // Mocking the transformation:
-        var globalCenter = new Point3D(
-            plane.Origin.X + localCenter.X,
-            plane.Origin.Y + localCenter.Y,
-            plane.Origin.Z + localCenter.Z
-        );
-
-        // Direction is the plane's normal
-        var globalDirection = new Vector3D(plane.Normal.X, plane.Normal.Y, plane.Normal.Z);
-
-        return new CylinderFeature(globalCenter, globalDirection, radius, height, name);
+        // X e Y locais correm pelos eixos do plano e Z pela normal, que também é o eixo do cilindro.
+        return new CylinderFeature(plane.ToWorldSpace(localCenter), plane.Normal, radius, height, name);
     }
 
     public Point3D GetFaceCenter(FaceType faceType)

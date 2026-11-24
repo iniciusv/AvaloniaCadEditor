@@ -188,9 +188,9 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
             if (shape == null || shape.IsNull)
                 return TriangleMesh.Empty;
 
+            // O sólido continua no _shapeCache: não é descartado aqui.
             var mesh = OcctTessellator.Tessellate(shape, settings);
             MeshBuildCount++;
-            // shape.Dispose(); // Shape is now cached, do not dispose here
 
             // Malha vazia pode ser falha do OCCT: não fica guardada, tenta de novo na próxima vez.
             if (key != null && mesh.VertexCount > 0 && _warningsIssued == warningsBefore)
@@ -211,6 +211,8 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // Falha na tesselação (o BuildShape já registra as dele): sem isto o sólido sumia sem motivo.
+            ReportProblem(feature, ex.Message);
             Console.WriteLine($"[BuildFeatureMesh Error] {ex}");
             return TriangleMesh.Empty;
         }
@@ -230,7 +232,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// nesse caso o sólido é único daquela instância, então não entra no cache por
     /// <see cref="IFeature.Id"/> (que é compartilhado pela definição da peça entre instâncias iguais).
     /// </summary>
-    private OcctShape BuildShape(IFeature feature, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildShape(IFeature feature, TessellationSettings settings, Placement? transform = null)
     {
         // Fillet suprimido vale o sólido base. Não entra no cache: guardaria o mesmo OcctShape em duas chaves,
         // e invalidar uma delas daria Dispose num sólido que a outra ainda usa.
@@ -246,7 +248,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
 
         BuildCancellation.ThrowIfCancellationRequested();
 
-        OcctShape result = null;
+        OcctShape? result = null;
         try {
             if (feature is ExtrudeFeature extrude && extrude.IsEnabled)
             {
@@ -288,6 +290,13 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
             {
                 result = BuildTransformedShape(transformedFeature, settings, transform);
             }
+            else if (feature.IsEnabled && feature is not WorkPlaneFeature)
+            {
+                // Tipo sem caso no dispatch (feature nova sem o passo 2 da §5.1, ou malha importada usada
+                // como operando de booleana): sem isto o sólido sumia sem motivo. Plano de trabalho não é
+                // sólido e não conta.
+                ReportProblem(feature, $"o kernel não sabe construir um sólido de {feature.GetType().Name}.");
+            }
         }
         // O cancelamento atravessa: engolido aqui, a booleana de cima seguiria sem este operando e o
         // sólido errado iria para o cache por geometria, que sobrevive à reexecução.
@@ -301,13 +310,30 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         {
             // Deu certo agora: o problema anterior (se havia) está resolvido.
             ReportProblem(feature, _pendingWarnings.Remove(feature.Id, out var warning) ? warning : null);
-            if (useCache) _shapeCache[KeyOf(feature.Id)] = result;
+            // Um resultado que já está no cache é o sólido de outra feature, devolvido sem mudança (booleana
+            // sem ferramentas que funcionem, chanfro sem arestas a cortar). Guardado de novo aqui, o mesmo
+            // OcctShape ficaria em duas chaves, e invalidar uma delas descartaria o que a outra ainda usa.
+            if (useCache && !IsCached(result)) _shapeCache[KeyOf(feature.Id)] = result;
         }
 
         return result;
     }
 
-    private OcctShape BuildFillet(FilletFeature fillet, TessellationSettings settings, Placement? transform)
+    private bool IsCached(OcctShape shape) => _shapeCache.Values.Any(cached => ReferenceEquals(cached, shape));
+
+    /// <summary>
+    /// Descarta os sólidos que só existiram durante uma construção: não estão no cache (os de lá são de
+    /// outra feature) e não são o resultado que vai ser devolvido.
+    /// </summary>
+    private void DisposeTemporaries(IEnumerable<OcctShape> shapes, OcctShape? keep)
+    {
+        foreach (var shape in shapes.Distinct(ReferenceEqualityComparer.Instance).Cast<OcctShape>())
+        {
+            if (!ReferenceEquals(shape, keep) && !IsCached(shape)) shape.Dispose();
+        }
+    }
+
+    private OcctShape? BuildFillet(FilletFeature fillet, TessellationSettings settings, Placement? transform)
     {
         if (transform != null && transform.HasRotation)
         {
@@ -336,7 +362,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// por Id da instância.</item>
     /// </list>
     /// </summary>
-    private OcctShape BuildInstanceShape(PartInstance instance, TessellationSettings settings, Placement? outer = null)
+    private OcctShape? BuildInstanceShape(PartInstance instance, TessellationSettings settings, Placement? outer = null)
     {
         var effective = outer == null ? instance.Placement : instance.Placement.Then(outer);
 
@@ -359,7 +385,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// <see cref="BuildInstanceShape"/>: só translação reaproveita o sólido de <c>Source</c> (cache) e
     /// translada uma cópia; com rotação, reconstrói já em coordenadas do mundo.
     /// </summary>
-    private OcctShape BuildTransformedShape(TransformedFeature transformed, TessellationSettings settings, Placement? outer = null)
+    private OcctShape? BuildTransformedShape(TransformedFeature transformed, TessellationSettings settings, Placement? outer = null)
     {
         var effective = outer == null ? transformed.Placement : transformed.Placement.Then(outer);
 
@@ -375,7 +401,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         return local.Translate(new OcctVector3d(t.X, t.Y, t.Z));
     }
 
-    private OcctShape BuildCylinder(CylinderFeature cyl, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildCylinder(CylinderFeature cyl, TessellationSettings settings, Placement? transform = null)
     {
         var plane = new WorkPlane(cyl.GlobalDirection, cyl.GlobalBaseCenter);
         var profile = new AvaloniaCadEditor.Domain.Profiles.CircleProfile(Point3D.Origin, cyl.Radius, plane: plane);
@@ -396,7 +422,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// (<see cref="OcctTessellator.Tessellate"/>), que usa ProfileSegments como piso de facetas.
     /// </para>
     /// </summary>
-    private OcctShape BuildCone(ConeFeature cone, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildCone(ConeFeature cone, TessellationSettings settings, Placement? transform = null)
     {
         double bottomRadius = cone.BottomRadius;
         double topRadius = cone.TopRadius;
@@ -433,7 +459,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         return OcctProfileGeometry.RevolveProfile(points2D, origin, dir);
     }
 
-    private OcctShape BuildBox(BoxFeature box, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildBox(BoxFeature box, TessellationSettings settings, Placement? transform = null)
     {
         Point3D bottomCenter = new Point3D(
             box.BaseCorner.X + box.DirectionX.X * (box.Width / 2.0) + box.DirectionY.X * (box.Length / 2.0),
@@ -446,14 +472,14 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         return BuildExtrude(extrude, settings, transform);
     }
 
-    private OcctShape BuildPrism(PrismFeature prism, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildPrism(PrismFeature prism, TessellationSettings settings, Placement? transform = null)
     {
         var profile = new AvaloniaCadEditor.Domain.Profiles.PolygonProfile(prism.Vertices, plane: prism.Plane);
         var extrude = new ExtrudeFeature(profile, prism.Height, prism.Plane.Normal * prism.Height);
         return BuildExtrude(extrude, settings, transform);
     }
 
-    private OcctShape BuildExtrude(ExtrudeFeature extrude, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildExtrude(ExtrudeFeature extrude, TessellationSettings settings, Placement? transform = null)
     {
         if (extrude.Profile is AvaloniaCadEditor.Domain.Profiles.CompoundProfile compound)
             return BuildCompoundExtrude(compound, extrude, settings, transform);
@@ -488,7 +514,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// ligaria o fim de uma região ao começo da outra. Os pedaços são novos (não estão no cache), então
     /// são descartados depois da fusão.
     /// </summary>
-    private OcctShape BuildCompoundExtrude(AvaloniaCadEditor.Domain.Profiles.CompoundProfile compound,
+    private OcctShape? BuildCompoundExtrude(AvaloniaCadEditor.Domain.Profiles.CompoundProfile compound,
         ExtrudeFeature extrude, TessellationSettings settings, Placement? transform)
     {
         var parts = new List<OcctShape>();
@@ -511,7 +537,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// <see cref="BuildSweep"/>). Devolve null para um perfil degenerado (menos de 3 pontos
     /// distintos). A lista é modificada no lugar.
     /// </summary>
-    private static OcctFace BuildProfileFace(List<Point3D> vertices, Vector3D sweepDirection)
+    private static OcctFace? BuildProfileFace(List<Point3D> vertices, Vector3D sweepDirection)
     {
         if (vertices.Count < 3) return null;
 
@@ -585,7 +611,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// os vértices: revolver em torno de um eixo não transformado daria o volume certo no lugar errado.
     /// </para>
     /// </summary>
-    private OcctShape BuildSweep(SweepFeature sweep, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildSweep(SweepFeature sweep, TessellationSettings settings, Placement? transform = null)
     {
         if (sweep.Section == null || sweep.Path == null) return null;
         if (sweep.Path.Error != null)
@@ -601,8 +627,24 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         var segments = sweep.Path.Segments;
         if (stations.Count <= segments.Count) return null;
 
+        // Os trechos são novos (não estão no cache): os que não forem o resultado saem no fim, inclusive
+        // quando um trecho do meio falha e a varredura desiste.
         var pieces = new List<OcctShape>(segments.Count);
+        OcctShape? result = null;
+        try
+        {
+            result = SweepPieces(sweep, transform, outline, stations, segments, pieces);
+            return result;
+        }
+        finally
+        {
+            DisposeTemporaries(pieces, result);
+        }
+    }
 
+    private OcctShape? SweepPieces(SweepFeature sweep, Placement? transform, IReadOnlyList<(double U, double V)> outline,
+        IReadOnlyList<WorkPlane> stations, IReadOnlyList<SweepSegment> segments, List<OcctShape> pieces)
+    {
         for (int i = 0; i < segments.Count; i++)
         {
             var segment = segments[i];
@@ -679,7 +721,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         }
 
         if (pieces.Count == 0) return null;
-        return FuseBalanced(pieces);
+        return FuseBalanced(pieces, owner: sweep);
     }
     
     /// <summary>
@@ -688,56 +730,72 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
     /// união é aplicado de uma vez contra o conjunto de ferramentas (também unidas quando fizer sentido),
     /// em vez de um Cut/Fuse por ferramenta encadeado.
     /// </summary>
-    private OcctShape BuildBoolean(BooleanFeature boolean, TessellationSettings settings, Placement? transform = null)
+    private OcctShape? BuildBoolean(BooleanFeature boolean, TessellationSettings settings, Placement? transform = null)
     {
-        var baseShapes = boolean.BaseFeatures
-                               .Select(f => BuildShape(f, settings, transform))
-                               .Where(s => s != null && !s.IsNull)
-                               .ToList();
+        // Operandos girados (fora do cache), uniões das bases e das ferramentas e interseções parciais só
+        // existem aqui: o que não for o resultado é descartado no fim. Os operandos que vêm do _shapeCache
+        // ficam, porque são de outra feature.
+        var temporaries = new List<OcctShape>();
+        OcctShape? result = null;
+        try
+        {
+            result = CombineOperands(boolean, settings, transform, temporaries);
+            return result;
+        }
+        finally
+        {
+            DisposeTemporaries(temporaries, result);
+        }
+    }
 
+    private OcctShape? CombineOperands(BooleanFeature boolean, TessellationSettings settings, Placement? transform,
+        List<OcctShape> temporaries)
+    {
+        var baseShapes = BuildOperands(boolean.BaseFeatures, settings, transform, temporaries);
         if (baseShapes.Count == 0) return null;
 
-        var baseShape = FuseBalanced(baseShapes);
+        var baseShape = FuseBalanced(baseShapes, owner: boolean);
         if (baseShape == null || baseShape.IsNull) return null;
+        temporaries.Add(baseShape);
 
-        var toolShapes = boolean.ToolFeatures
-                               .Select(f => BuildShape(f, settings, transform))
-                               .Where(s => s != null && !s.IsNull)
-                               .ToList();
-
+        var toolShapes = BuildOperands(boolean.ToolFeatures, settings, transform, temporaries);
         if (toolShapes.Count == 0) return baseShape;
 
         switch (boolean.Operation)
         {
             case BooleanOperationType.Union:
-            {
-                var all = new List<OcctShape> { baseShape };
-                all.AddRange(toolShapes);
-                return FuseBalanced(all);
-            }
+                return FuseBalanced([baseShape, .. toolShapes], owner: boolean);
             case BooleanOperationType.Subtract:
             {
                 // Uma única operação: as ferramentas são unidas entre si primeiro, e a base sofre
                 // um Cut só, em vez de um Cut por ferramenta.
-                var toolUnion = FuseBalanced(toolShapes);
+                var toolUnion = FuseBalanced(toolShapes, owner: boolean);
                 if (toolUnion == null || toolUnion.IsNull) return baseShape;
-                return baseShape.Cut(toolUnion);
+                temporaries.Add(toolUnion);
+
+                var cut = baseShape.Cut(toolUnion);
+                if (cut == null || cut.IsNull)
+                {
+                    ReportProblem(boolean, "o corte falhou no OpenCASCADE.");
+                    return null;
+                }
+                return cut;
             }
             case BooleanOperationType.Intersect:
             {
                 // A∩(B∪C) não é o mesmo que A∩B∩C: cada ferramenta precisa entrar na interseção
                 // separadamente, então isso continua sequencial.
                 var currentShape = baseShape;
-                bool isIntermediate = false;
                 foreach (var tool in toolShapes)
                 {
                     var newShape = currentShape.Common(tool);
-                    if (newShape != null && !newShape.IsNull)
+                    if (newShape == null || newShape.IsNull)
                     {
-                        if (isIntermediate) currentShape.Dispose();
-                        currentShape = newShape;
-                        isIntermediate = true;
+                        Warn(boolean, "a interseção com uma das ferramentas falhou no OpenCASCADE e ela ficou de fora.");
+                        continue;
                     }
+                    temporaries.Add(newShape);
+                    currentShape = newShape;
                 }
                 return currentShape;
             }
@@ -746,14 +804,29 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         }
     }
 
+    /// <summary>Sólidos dos operandos que deram certo. Todos entram em <paramref name="temporaries"/>.</summary>
+    private List<OcctShape> BuildOperands(IEnumerable<IFeature> features, TessellationSettings settings, Placement? transform,
+        List<OcctShape> temporaries)
+    {
+        var shapes = new List<OcctShape>();
+        foreach (var feature in features)
+        {
+            var shape = BuildShape(feature, settings, transform);
+            if (shape == null || shape.IsNull) continue;
+            shapes.Add(shape);
+            temporaries.Add(shape);
+        }
+        return shapes;
+    }
+
     /// <summary>
     /// Une uma lista de sólidos em árvore balanceada (fuse aos pares, nível a nível) em vez de uma
     /// cadeia sequencial: mesmo resultado, com menos profundidade de operações booleanas. Nunca
     /// descarta os shapes de entrada (podem estar no <see cref="_shapeCache"/> de outra feature) -
-    /// só os resultados intermediários que este método cria. Um par que falhe a fusão (raro) é
-    /// descartado silenciosamente, do jeito que o código sequencial anterior já tolerava.
+    /// só os resultados intermediários que este método cria. Num par que falhe a fusão (raro), o
+    /// segundo fica de fora; com <paramref name="owner"/>, isso vira aviso da feature em vez de sumir calado.
     /// </summary>
-    private OcctShape FuseBalanced(List<OcctShape> shapes)
+    private OcctShape? FuseBalanced(List<OcctShape> shapes, IFeature? owner = null)
     {
         if (shapes.Count == 0) return null;
         if (shapes.Count == 1) return shapes[0];
@@ -778,6 +851,7 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
 
                 if (fused == null || fused.IsNull)
                 {
+                    if (owner != null) Warn(owner, "a união de dois sólidos falhou no OpenCASCADE e um deles ficou de fora.");
                     if (owned.Remove(b)) b.Dispose();
                     next.Add(a);
                     continue;
