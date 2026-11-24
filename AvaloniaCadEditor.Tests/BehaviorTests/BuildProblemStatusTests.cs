@@ -45,7 +45,7 @@ public class BuildProblemStatusTests
             name: "tubo_ruim");
         vm.Sketch.AddFeature(tubo);
 
-        vm.RefreshSolidMesh(skipCodeGeneration: true);
+        vm.RefreshSolidMesh();
 
         vm.StatusText.Should().Contain("tubo_ruim").And.Contain("não cabe");
     }
@@ -58,7 +58,7 @@ public class BuildProblemStatusTests
         vm.StatusText = "mensagem de quem chamou";
 
         vm.Sketch.AddFeature(new BoxFeature(Point3D.Origin, 20, 20, 20));
-        vm.RefreshSolidMesh(skipCodeGeneration: true);
+        vm.RefreshSolidMesh();
 
         vm.StatusText.Should().Be("mensagem de quem chamou");
     }
@@ -74,13 +74,13 @@ public class BuildProblemStatusTests
             SweepPath.FromPolyline(new[] { Point3D.Origin, new Point3D(100, 0, 0), new Point3D(100, 80, 0) }, 3),
             name: "tubo");
         vm.Sketch.AddFeature(tubo);
-        vm.RefreshSolidMesh(skipCodeGeneration: true);
+        vm.RefreshSolidMesh();
         vm.StatusText.Should().Contain("tubo");
 
         tubo.Path = SweepPath.FromPolyline(new[] { Point3D.Origin, new Point3D(100, 0, 0), new Point3D(100, 80, 0) }, 30);
         vm.MeshManager.InvalidateFeatureAndDependents(vm.Sketch, tubo.Id);
         vm.StatusText = "depois do conserto";
-        vm.RefreshSolidMesh(skipCodeGeneration: true);
+        vm.RefreshSolidMesh();
 
         kernel.BuildProblems.Should().BeEmpty();
         vm.StatusText.Should().Be("depois do conserto");

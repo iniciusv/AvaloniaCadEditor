@@ -266,7 +266,6 @@
                                             FontSize="11" Padding="8,4" Margin="0,0,4,4"/>
                                     <Button Content="{x:Static res:Strings.LoadCode}" Command="{Binding ScriptEditor.LoadCodeFromFileCommand}" FontSize="11" Padding="8,4" Margin="0,0,4,4"/>
                                     <Button Content="{x:Static res:Strings.SaveCode}" Command="{Binding ScriptEditor.SaveCodeToFileCommand}" FontSize="11" Padding="8,4" Margin="0,0,4,4"/>
-                                    <Button Content="{x:Static res:Strings.UpdateCode}" Command="{Binding ScriptEditor.GenerateCodeCommand}" FontSize="11" Padding="8,4" Margin="0,0,4,4"/>
                                 </WrapPanel>
                                 <Grid ColumnDefinitions="*,Auto,Auto">
                                     <ComboBox Grid.Column="0"
@@ -276,7 +275,7 @@
                                               HorizontalAlignment="Stretch" MinWidth="120"/>
                                     <TextBox Grid.Column="1" Width="120" Margin="4,0,0,0"
                                              Text="{Binding ScriptEditor.NewFileName, Mode=TwoWay}"
-                                             Watermark="{x:Static res:Strings.NewFileWatermark}"
+                                             PlaceholderText="{x:Static res:Strings.NewFileWatermark}"
                                              ToolTip.Tip="{x:Static res:Strings.NewFileTooltip}"/>
                                     <Button Grid.Column="2" Content="+" Command="{Binding ScriptEditor.CreateFileCommand}"
                                             ToolTip.Tip="{x:Static res:Strings.NewFileTooltip}" Margin="4,0,0,0"/>

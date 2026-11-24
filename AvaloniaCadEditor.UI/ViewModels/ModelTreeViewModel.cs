@@ -13,6 +13,11 @@ namespace AvaloniaCadEditor.UI.ViewModels;
 
 public class ModelTreeViewModel : INotifyPropertyChanged
 {
+    // Ícones (caminhos SVG) usados em mais de um lugar da árvore.
+    private const string IconFolder = "M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z";
+    private const string IconCube = "M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L5,8.09L12,12.03L19,8.09L12,4.15M4.5,15.97L11.25,19.79V13.16L4.5,9.33V15.97M19.5,15.97V9.33L12.75,13.16V19.79L19.5,15.97Z";
+    private const string IconCylinder = "M12,2A7,3 0 0,0 5,5C5,6.66 8.13,8 12,8C15.87,8 19,6.66 19,5C19,3.34 15.87,2 12,2M5,5V19C5,20.66 8.13,22 12,22C15.87,22 19,20.66 19,19V5C19,5 19,5 19,5C19,6.66 15.87,8 12,8C8.13,8 5,6.66 5,5Z";
+
     private readonly ISelectionService _selectionService;
     private bool _isUpdatingSelectionInternally = false;
 
@@ -106,9 +111,6 @@ public class ModelTreeViewModel : INotifyPropertyChanged
 
         RootNodes.Clear();
 
-        string iconFolder = "M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z";
-        string iconCube = "M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L5,8.09L12,12.03L19,8.09L12,4.15M4.5,15.97L11.25,19.79V13.16L4.5,9.33V15.97M19.5,15.97V9.33L12.75,13.16V19.79L19.5,15.97Z";
-        string iconCylinder = "M12,2A7,3 0 0,0 5,5C5,6.66 8.13,8 12,8C15.87,8 19,6.66 19,5C19,3.34 15.87,2 12,2M5,5V19C5,20.66 8.13,22 12,22C15.87,22 19,20.66 19,19V5C19,5 19,5 19,5C19,6.66 15.87,8 12,8C8.13,8 5,6.66 5,5Z";
         string iconCircle = "M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z";
         string iconRect = "M4,6V19H20V6H4M18,17H6V8H18V17Z";
         string iconPolygon = "M12,2L22,12L17,22H7L2,12L12,2M12,4.83L4.83,12L8.27,19.17H15.73L19.17,12L12,4.83Z";
@@ -145,7 +147,7 @@ public class ModelTreeViewModel : INotifyPropertyChanged
         var rootFeatures = CurrentSketch.Features.Where(f => !consumedFeatures.Contains(f)).ToList();
 
         // 1. Geometria de Referência Group
-        var refGroup = new TreeItemNode($"Geometria de Referência", iconFolder, TreeItemCategory.FeatureGroup);
+        var refGroup = new TreeItemNode($"Geometria de Referência", IconFolder, TreeItemCategory.FeatureGroup);
         refGroup.PropertyChanged += OnNodePropertyChanged;
         
         int lineCount = 1;
@@ -153,7 +155,7 @@ public class ModelTreeViewModel : INotifyPropertyChanged
 
         foreach (var wp in CurrentSketch.WorkPlanes)
         {
-            var wpNode = new TreeItemNode(wp.Name, iconCube, TreeItemCategory.FeatureItem, wp.Id, wp);
+            var wpNode = new TreeItemNode(wp.Name, IconCube, TreeItemCategory.FeatureItem, wp.Id, wp);
             wpNode.IsVisible = wp.IsVisible;
             wpNode.PropertyChanged += (s, e) => {
                 if (e.PropertyName == nameof(TreeItemNode.IsVisible)) {
@@ -223,7 +225,7 @@ public class ModelTreeViewModel : INotifyPropertyChanged
         RootNodes.Add(refGroup);
 
         // 2. Features 3D Group
-        var featuresGroup = new TreeItemNode($"Volumes 3D ({CurrentSketch.Features.Count})", iconFolder, TreeItemCategory.FeatureGroup);
+        var featuresGroup = new TreeItemNode($"Volumes 3D ({CurrentSketch.Features.Count})", IconFolder, TreeItemCategory.FeatureGroup);
         featuresGroup.PropertyChanged += OnNodePropertyChanged;
         foreach (var feature in rootFeatures)
         {
@@ -273,11 +275,8 @@ public class ModelTreeViewModel : INotifyPropertyChanged
 
         private TreeItemNode BuildFeatureNode(IFeature feature, string? prefix = null)
     {
-        string iconCube = "M21,16.5C21,16.88 20.79,17.21 20.47,17.38L12.57,21.82C12.41,21.94 12.21,22 12,22C11.79,22 11.59,21.94 11.43,21.82L3.53,17.38C3.21,17.21 3,16.88 3,16.5V7.5C3,7.12 3.21,6.79 3.53,6.62L11.43,2.18C11.59,2.06 11.79,2 12,2C12.21,2 12.41,2.06 12.57,2.18L20.47,6.62C20.79,6.79 21,7.12 21,7.5V16.5M12,4.15L5,8.09L12,12.03L19,8.09L12,4.15M4.5,15.97L11.25,19.79V13.16L4.5,9.33V15.97M19.5,15.97V9.33L12.75,13.16V19.79L19.5,15.97Z";
-        string iconCylinder = "M12,2A7,3 0 0,0 5,5C5,6.66 8.13,8 12,8C15.87,8 19,6.66 19,5C19,3.34 15.87,2 12,2M5,5V19C5,20.66 8.13,22 12,22C15.87,22 19,20.66 19,19V5C19,5 19,5 19,5C19,6.66 15.87,8 12,8C8.13,8 5,6.66 5,5Z";
-        string iconFolder = "M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z";
 
-        string icon = iconCube;
+        string icon = IconCube;
         string name = feature.Name;
         // Um x.Transformed(...) aparece como o próprio x (ícone, cotas e operandos), já na posição
         // final — só o nome vem do Transformed (numa cópia, ele é outro). O nó continua ligado ao
@@ -288,7 +287,7 @@ public class ModelTreeViewModel : INotifyPropertyChanged
         {
             if (ef.Profile is CircleProfile cp)
             {
-                icon = iconCylinder;
+                icon = IconCylinder;
                 name = $"Cilindro (R={cp.Radius:F1}, H={ef.Height:F1})";
             }
             else
@@ -304,12 +303,12 @@ public class ModelTreeViewModel : INotifyPropertyChanged
         }
         else if (shown is CylinderFeature cyl)
         {
-            icon = iconCylinder;
+            icon = IconCylinder;
             name = $"{label} — Cilindro (R={cyl.Radius:F1}, H={cyl.Height:F1})";
         }
         else if (shown is ConeFeature cone)
         {
-            icon = iconCylinder;
+            icon = IconCylinder;
             name = cone.IsFullCone
                 ? $"{label} — Cone (R={cone.BottomRadius:F1}, H={cone.Height:F1})"
                 : $"{label} — Tronco de cone (R={cone.BottomRadius:F1}→{cone.TopRadius:F1}, H={cone.Height:F1})";
@@ -320,7 +319,7 @@ public class ModelTreeViewModel : INotifyPropertyChanged
         }
         else if (shown is SweepFeature sweep)
         {
-            icon = iconCylinder;
+            icon = IconCylinder;
             int trechos = sweep.Path?.Segments.Count ?? 0;
             string forma = sweep.Path?.IsClosed == true ? "Varredura fechada" : "Varredura";
             name = $"{label} — {forma} ({trechos} trecho{(trechos == 1 ? "" : "s")})";

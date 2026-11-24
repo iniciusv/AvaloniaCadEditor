@@ -72,7 +72,6 @@
   <data name="PartTypePlaceholder" xml:space="preserve"><value>Part type</value></data>
   <data name="LoadCode" xml:space="preserve"><value>Load</value></data>
   <data name="SaveCode" xml:space="preserve"><value>Save</value></data>
-  <data name="UpdateCode" xml:space="preserve"><value>Update</value></data>
   <data name="RunCode" xml:space="preserve"><value>▶</value></data>
   <data name="Measurement" xml:space="preserve"><value>Measurement:</value></data>
   <data name="ReferenceGuides" xml:space="preserve"><value>Guides</value></data>

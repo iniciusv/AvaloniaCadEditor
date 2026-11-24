@@ -32,7 +32,7 @@
     <!-- De cima para baixo: busca e pasta, lista por categoria, detalhe da peça escolhida -->
     <Grid Background="#1E1E1E" RowDefinitions="Auto,*,4,Auto">
         <StackPanel Grid.Row="0" Margin="6" Spacing="6">
-            <TextBox Text="{Binding SearchText, Mode=TwoWay}" Watermark="Buscar: nome, medida ou descrição (ex.: mgn, m3, 2020)"
+            <TextBox Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="Buscar: nome, medida ou descrição (ex.: mgn, m3, 2020)"
                      FontSize="12" Height="26" />
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                 <TextBlock Grid.Column="0" Text="{Binding LibraryPath}" Foreground="#8A8A8A" FontSize="10"

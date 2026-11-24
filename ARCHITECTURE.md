@@ -132,7 +132,7 @@ sólido vai solto para a cena, como antes.
 
 Só 4 das 14 ferramentas emitem código (Extrude, Sweep, Boolean, Fillet). As ferramentas de
 sketch (linha, círculo, polígono, trim, extend, offset, move, rotate, select, workplane)
-declaram o evento `CodeGenerated` mas nunca o disparam — daí os 20 avisos CS0067 no build.
+declaram o evento `CodeGenerated` mas nunca o disparam — daí os 11 avisos CS0067 no build.
 
 ### 3.3 Editar um parâmetro pelo inspector
 
@@ -362,20 +362,17 @@ crescem a cada feature: as regras novas já nascem fora deles (`Application/Edit
 
 ### 6.4 Restos da arquitetura antiga
 
-- `GenerateCodeCommand` é um no-op — "O gerador foi castrado. O código agora é a fonte da
-  verdade." ([`SceneScriptViewModel.cs:76`](AvaloniaCadEditor.UI/ViewModels/SceneScriptViewModel.cs#L76)).
-  Continua sendo chamado em todo `RefreshSolidMesh` e tem botão na toolbar ("Atualizar código").
 - A pasta `AiCore.Avalonia` está vazia e fora do git (sobra local, sem projeto).
 - `PlanarTopologyService` é a única implementação de serviço que vive em `Domain/Services/`
   (as outras estão em `Infrastructure`).
 
-### 6.5 Nullable declarado mas não honrado no kernel
+### 6.5 Nullable declarado mas nem sempre honrado
 
-`<Nullable>enable</Nullable>` em todos os projetos, mas `OpenCascadeGeometryKernel.cs` gera
-**50 avisos CS8603** (retorno possivelmente nulo): `BuildShape` e amigos declaram `OcctShape`
-não-anulável e retornam `null`. **Assuma que `BuildShape` pode devolver `null`** e teste antes
-de usar. Build atual: 87 avisos, sendo 56 CS8603, 20 CS0067 (evento `CodeGenerated` nunca
-disparado, ver §3.2) e 2 CA2022.
+`<Nullable>enable</Nullable>` em todos os projetos. No `OpenCascadeGeometryKernel.cs` os construtores
+de sólido já declaram `OcctShape?` (**`BuildShape` pode devolver `null`**, teste antes de usar), mas
+`OcctFilletBuilder.cs` e `OcctProfileGeometry.cs` ainda declaram não-anulável e retornam `null`.
+Build atual (sem incremental): 22 avisos, sendo 11 CS0067 (evento `CodeGenerated` nunca disparado,
+ver §3.2), 5 CS8603 e o resto em testes.
 
 ---
 

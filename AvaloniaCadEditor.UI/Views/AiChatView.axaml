@@ -106,19 +106,19 @@
 
                     <StackPanel Spacing="2">
                         <TextBlock Text="Base URL" Foreground="#999999" FontSize="10" />
-                        <TextBox Text="{Binding BaseUrlInput}" Watermark="https://api.deepseek.com/ · http://localhost:11434/v1 (Ollama) · :1234 (LM Studio) · :8080 (llama.cpp)" FontSize="11" />
+                        <TextBox Text="{Binding BaseUrlInput}" PlaceholderText="https://api.deepseek.com/ · http://localhost:11434/v1 (Ollama) · :1234 (LM Studio) · :8080 (llama.cpp)" FontSize="11" />
                     </StackPanel>
 
                     <StackPanel Spacing="2">
                         <TextBlock Text="API key" Foreground="#999999" FontSize="10" />
-                        <TextBox Text="{Binding ApiKeyInput}" PasswordChar="•" Watermark="sk-... (vazio = variável de ambiente; local = sem chave)" FontSize="11" />
+                        <TextBox Text="{Binding ApiKeyInput}" PasswordChar="•" PlaceholderText="sk-... (vazio = variável de ambiente; local = sem chave)" FontSize="11" />
                     </StackPanel>
 
                     <StackPanel Spacing="2">
                         <TextBlock Text="Model" Foreground="#999999" FontSize="10" />
                         <Grid ColumnDefinitions="*,Auto">
                             <AutoCompleteBox Grid.Column="0" Text="{Binding ModelInput, Mode=TwoWay}" ItemsSource="{Binding ModelSuggestions}"
-                                             FilterMode="Contains" MinimumPrefixLength="0" Watermark="deepseek-v4-pro · qwen3:8b ..."
+                                             FilterMode="Contains" MinimumPrefixLength="0" PlaceholderText="deepseek-v4-pro · qwen3:8b ..."
                                              FontSize="11" />
                             <Button Grid.Column="1" Content="↻" Command="{Binding RefreshModelsCommand}"
                                     ToolTip.Tip="Listar os modelos do servidor (GET /v1/models)"
@@ -334,7 +334,7 @@
                            IsVisible="{Binding IsBusy}" Margin="0,0,0,4" />
                 <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto">
                     <TextBox Grid.Column="0" x:Name="InputBox" Text="{Binding InputText, Mode=TwoWay}"
-                             Watermark="Describe what you want to model or change... (Ctrl+Enter to send)"
+                             PlaceholderText="Describe what you want to model or change... (Ctrl+Enter to send)"
                              AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="90"
                              IsEnabled="{Binding !IsBusy}"
                              KeyDown="OnInputKeyDown" />

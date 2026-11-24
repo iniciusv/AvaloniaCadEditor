@@ -867,7 +867,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 	/// entram na malha composta e, se um deles é a peça isolada, o referencial dela sai da malha agora completa.</summary>
 	public void RefreshBackgroundMeshes()
 	{
-		RefreshSolidMesh(skipCodeGeneration: true);
+		RefreshSolidMesh();
 		if (IsolatedFeature != null)
 		{
 			DisplayFrame = AvaloniaCadEditor.Application.Isolation.PartFrameResolver.Resolve(IsolatedFeature, GetFeatureMesh(IsolatedFeature.Id)?.Positions);
@@ -1928,7 +1928,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 		ModelTree.RebuildTree();
 	}
 
-	public void RefreshSolidMesh(bool skipCodeGeneration = false)
+	public void RefreshSolidMesh()
 	{
 		IFeature? previewFeature = null;
 		if (CurrentTool is ExtrudeCommand extCmd)
@@ -1949,11 +1949,6 @@ public partial class CadViewModel : INotifyPropertyChanged
 		// recomputed here - that only happens when the user explicitly asks for it - so this
 		// never adds cost to the hot edit/rebuild loop.
 		ReferenceGuides?.MarkStale();
-
-		if (!skipCodeGeneration && ScriptEditor.GenerateCodeCommand != null && ScriptEditor.GenerateCodeCommand.CanExecute(null))
-		{
-			ScriptEditor.GenerateCodeCommand.Execute(null);
-		}
 	}
 
 	/// <summary>
@@ -2209,7 +2204,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 		}
 		else if (CurrentTool is ExtrudeCommand)
 		{
-			RefreshSolidMesh(skipCodeGeneration: true);
+			RefreshSolidMesh();
 		}
 
 		if (CurrentTool is ExtrudeCommand extCmd && extCmd.IsFinished)
@@ -2234,7 +2229,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 
 		if (CurrentTool is ExtrudeCommand)
 		{
-			RefreshSolidMesh(skipCodeGeneration: true);
+			RefreshSolidMesh();
 		}
 
 		if (CurrentMode == EditorMode.SketchEdit)

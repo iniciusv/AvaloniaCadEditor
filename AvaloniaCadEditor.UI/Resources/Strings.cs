@@ -81,7 +81,6 @@ public static class Strings
     public static string PartTypePlaceholder => ResourceManager.GetString("PartTypePlaceholder") ?? "Part type";
     public static string LoadCode => ResourceManager.GetString("LoadCode") ?? "Load";
     public static string SaveCode => ResourceManager.GetString("SaveCode") ?? "Save";
-    public static string UpdateCode => ResourceManager.GetString("UpdateCode") ?? "Update";
     public static string RunCode => ResourceManager.GetString("RunCode") ?? "▶";
     public static string Measurement => ResourceManager.GetString("Measurement") ?? "Measurement:";
     public static string ReferenceGuides => ResourceManager.GetString("ReferenceGuides") ?? "Guides";

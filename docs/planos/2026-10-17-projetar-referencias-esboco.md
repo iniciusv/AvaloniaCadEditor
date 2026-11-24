@@ -133,7 +133,7 @@ o sólido base**, inclusive dentro de booleanas e de `Part.Build()`.
 - `ISceneMeshManager.SuppressFillets`: repassa ao kernel e troca entre dois `_featureMeshCache` (normal e
   suprimido). As invalidações limpam os dois.
 - `CadViewModel`:
-  - `ToggleSuppressFillets()` troca o flag, chama `RefreshSolidMesh(skipCodeGeneration: true)` e mostra o
+  - `ToggleSuppressFillets()` troca o flag, chama `RefreshSolidMesh()` e mostra o
     status.
   - `IsFilletSuppressed` é lido pelo item do menu.
   - `ExitSketchMode` **religa sozinho**.

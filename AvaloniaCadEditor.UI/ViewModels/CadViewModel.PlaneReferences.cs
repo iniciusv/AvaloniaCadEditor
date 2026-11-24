@@ -165,7 +165,7 @@ public partial class CadViewModel
 		{
 			if (MeshManager.SuppressFillets == value) return;
 			MeshManager.SuppressFillets = value;
-			RefreshSolidMesh(skipCodeGeneration: true);
+			RefreshSolidMesh();
 			StatusText = value ? Strings.FilletsSuppressedStatus : Strings.FilletsRestoredStatus;
 			OnPropertyChanged();
 		}

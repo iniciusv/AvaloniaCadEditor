@@ -79,10 +79,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
         _uiInvoker = uiInvoker ?? (action => Avalonia.Threading.Dispatcher.UIThread.Post(action));
         _lastSceneProvider = lastSceneProvider ?? new AvaloniaCadEditor.Infrastructure.Settings.JsonLastSceneProvider();
 
-        GenerateCodeCommand = new RelayCommand(() =>
-        {
-            // O gerador foi castrado. O código agora é a fonte da verdade.
-        });
         RunCodeCommand = new RelayCommand(async () => await RunCodeAsync());
 
         LoadCodeFromFileCommand = new RelayCommand(async () =>
@@ -125,7 +121,6 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
     }
 
     public ICommand SaveSceneToFolderCommand { get; }
-    public ICommand GenerateCodeCommand { get; }
     public ICommand RunCodeCommand { get; }
     public ICommand LoadCodeFromFileCommand { get; }
     public ICommand SaveCodeToFileCommand { get; }
@@ -2098,9 +2093,9 @@ public class SceneScriptViewModel : INotifyPropertyChanged, IPartCodeEditor, ICo
 
     public void RemoveCodeForFeature(string variableName)
     {
+        if (string.IsNullOrWhiteSpace(variableName)) return;
         EnsureEntryDocumentActive();
         _history.SaveState(GeneratedCSharpCode);
-        if (string.IsNullOrWhiteSpace(variableName)) return;
 
         GeneratedCSharpCode = RoslynFeatureRemover.RemoveFeatureCode(GeneratedCSharpCode, variableName);
     }

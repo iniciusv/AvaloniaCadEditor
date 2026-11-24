@@ -52,7 +52,7 @@
                     <StackPanel Spacing="2" IsVisible="{Binding CanConvertToPart}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                             <TextBox Text="{Binding NewPartTypeName, Mode=TwoWay}" Height="26" FontSize="11"
-                                     Watermark="Nome da peça" ToolTip.Tip="Nome do record criado em Pecas/">
+                                     PlaceholderText="Nome da peça" ToolTip.Tip="Nome do record criado em Pecas/">
                                 <TextBox.KeyBindings>
                                     <KeyBinding Gesture="Enter" Command="{Binding ConvertToPartCommand}" />
                                 </TextBox.KeyBindings>
