@@ -543,13 +543,12 @@ var xRetornoPoliaA = poliaYA.ToWorld(Point3D.Origin).X - raioCorreiaPoliaY;
 var xRetornoPoliaB = poliaYB.ToWorld(Point3D.Origin).X + raioCorreiaPoliaY;
 // O suporte na extrusão: origem na aresta de baixo da face externa, na ponta +Y. A base fica ao lado da
 // extrusão, com a altura dela, e a parede sobe rente à ponta; a face de apoio da parede é o plano da haste
-// do C. A parede vai até o topo da haste e o rasgo fica centrado no parafuso dela, com curso para ajustar a
-// altura.
+// do C. As medidas (altura da parede, rasgo) são fixas no arquivo da peça.
 var pontaExtrusaoYA = extrusaoSobTrilhoYA.ToWorld(new Point3D(0, extrusaoSobTrilhoYPeca.Comprimento, 0));
 var pontaExtrusaoYB = extrusaoSobTrilhoYB.ToWorld(new Point3D(extrusaoSobTrilhoYPeca.Largura, extrusaoSobTrilhoYPeca.Comprimento, 0));
-var suporteRetornoCorreiaYBase = new SuporteRetornoCorreiaY(AlturaBase: extrusaoSobTrilhoYPeca.Altura);
-var eixoRetornoYA = new Point3D((xCanalGarraA + xRetornoPoliaA) / 2, pontaExtrusaoYA.Y - suporteRetornoCorreiaYBase.EspessuraParede - suporteRolamentosYPeca.DistanciaEixo, zBaseRolamentosRetornoY);
-var eixoRetornoYB = new Point3D((xCanalGarraB + xRetornoPoliaB) / 2, pontaExtrusaoYB.Y - suporteRetornoCorreiaYBase.EspessuraParede - suporteRolamentosYPeca.DistanciaEixo, zBaseRolamentosRetornoY);
+var suporteRetornoCorreiaYPeca = new SuporteRetornoCorreiaY();
+var eixoRetornoYA = new Point3D((xCanalGarraA + xRetornoPoliaA) / 2, pontaExtrusaoYA.Y - suporteRetornoCorreiaYPeca.EspessuraParede - suporteRolamentosYPeca.DistanciaEixo, zBaseRolamentosRetornoY);
+var eixoRetornoYB = new Point3D((xCanalGarraB + xRetornoPoliaB) / 2, pontaExtrusaoYB.Y - suporteRetornoCorreiaYPeca.EspessuraParede - suporteRolamentosYPeca.DistanciaEixo, zBaseRolamentosRetornoY);
 // O C abre para −Y (os dois ramos saem por ali) e a haste vai para +Y até a parede: girado −90° em Z, o
 // +X local (da parede para o eixo) aponta para −Y. É simétrico no Y local, então A e B são iguais.
 var suporteRolamentosYA = Add(suporteRolamentosYPeca, at: Placement.At(eixoRetornoYA.X, eixoRetornoYA.Y + suporteRolamentosYPeca.DistanciaEixo, eixoRetornoYA.Z, rotationZDegrees: -90), name: "suporte_rolamentos_correia_y_a", color: "#00CC6A");
@@ -560,18 +559,8 @@ var rolamentoRetornoYASuperior = Add(rolamentoF623Peca with { FlangeNoTopo = tru
 var rolamentoRetornoYBInferior = Add(rolamentoF623Peca, at: Placement.At(eixoRetornoYB), name: "rolamento_f623_retorno_y_b_inferior");
 var rolamentoRetornoYBMeio = Add(rolamento623Peca, at: Placement.At(eixoRetornoYB.X, eixoRetornoYB.Y, eixoRetornoYB.Z + rolamentoF623Peca.Largura), name: "rolamento_623_retorno_y_b_meio");
 var rolamentoRetornoYBSuperior = Add(rolamentoF623Peca with { FlangeNoTopo = true }, at: Placement.At(eixoRetornoYB.X, eixoRetornoYB.Y, eixoRetornoYB.Z + rolamentoF623Peca.Largura + rolamento623Peca.Largura), name: "rolamento_f623_retorno_y_b_superior");
-var suporteRetornoCorreiaYPeca = suporteRetornoCorreiaYBase with
-{
-    ForaEixo = pontaExtrusaoYA.X - eixoRetornoYA.X,
-    ZRasgo = zBaseRolamentosRetornoY + suporteRolamentosYPeca.AlturaParafuso - pontaExtrusaoYA.Z,
-    AlturaParede = zBaseRolamentosRetornoY + suporteRolamentosYPeca.ZTopo - pontaExtrusaoYA.Z - extrusaoSobTrilhoYPeca.Altura
-};
-// O B é a imagem do A pelo plano X = 0, com as medidas do lado dele (a estrutura não é simétrica ao décimo).
-var suporteRetornoCorreiaYPecaB = suporteRetornoCorreiaYPeca with
-{
-    EspelhadoNoEixoX = true,
-    ForaEixo = eixoRetornoYB.X - pontaExtrusaoYB.X
-};
+// O B é a imagem do A pelo plano X = 0.
+var suporteRetornoCorreiaYPecaB = new SuporteRetornoCorreiaY(Espelhado: true);
 var suporteRetornoCorreiaYA = Add(suporteRetornoCorreiaYPeca, at: Placement.At(pontaExtrusaoYA), name: "suporte_retorno_correia_y_a", color: "#00CC6A");
 var suporteRetornoCorreiaYB = Add(suporteRetornoCorreiaYPecaB, at: Placement.At(pontaExtrusaoYB), name: "suporte_retorno_correia_y_b", color: "#00CC6A");
 // --- Eixo Z: motor NEMA17 no chão, fuso T8 atrás do tubo travessa e porca no suporte_fuso_z ---
