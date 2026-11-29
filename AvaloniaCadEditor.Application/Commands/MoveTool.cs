@@ -5,7 +5,7 @@ using AvaloniaCadEditor.Domain.ValueObjects;
 
 namespace AvaloniaCadEditor.Application.Commands;
 
-public class MoveTool : ICommandTool, ITransformPreviewTool
+public class MoveTool : ICommandTool, ITransformPreviewTool, IOffPlaneDragTool
 {
     public event System.EventHandler<string>? CodeGenerated;
     public event System.Action<Vector3D, IEnumerable<Domain.Features.IFeature>>? FeaturesMoved;
@@ -72,10 +72,29 @@ public class MoveTool : ICommandTool, ITransformPreviewTool
         }
         else if (_currentState == State.WaitingForTargetPoint)
         {
-            var constrainedPoint = AxisConstraintHelper.Apply(point, _basePoint, _constraint);
+            // Travado na normal do plano, o ponto clicado (no plano) não diz a altura: vale a do raio,
+            // que OnMouseRay já pôs em _currentMouse.
+            var constrainedPoint = IsDraggingOffPlane ? _currentMouse : AxisConstraintHelper.Apply(point, _basePoint, _constraint);
             var vector = constrainedPoint - _basePoint;
             ApplyMove(sketch, vector);
         }
+    }
+
+    /// <summary>Arrastando travado no Z local (seta para cima), a normal do plano de trabalho.</summary>
+    public bool IsDraggingOffPlane => _currentState == State.WaitingForTargetPoint && _constraint == AxisConstraint.Z;
+
+    public void OnMouseRay(Sketch sketch, Point3D rayPoint, Vector3D rayDirection)
+    {
+        if (!IsDraggingOffPlane) return;
+        if (AxisConstraintHelper.ClosestPointOnAxis(_basePoint, Vector3D.UnitZ, rayPoint, rayDirection) is { } onAxis)
+            _currentMouse = onAxis;
+    }
+
+    public void OnMouseRayDown(Sketch sketch, Point3D rayPoint, Vector3D rayDirection)
+    {
+        if (!IsDraggingOffPlane) return;
+        OnMouseRay(sketch, rayPoint, rayDirection);
+        ApplyMove(sketch, _currentMouse - _basePoint);
     }
 
     private void ApplyMove(Sketch sketch, Vector3D vector)
@@ -146,6 +165,8 @@ public class MoveTool : ICommandTool, ITransformPreviewTool
         else if (_currentState == State.WaitingForTargetPoint)
         {
             _constraint = AxisConstraintHelper.ToggleConstraint(key, _constraint);
+            // O cursor está no plano: travar no Z o deixaria na base até o próximo movimento do mouse,
+            // que traz o raio.
             _currentMouse = AxisConstraintHelper.Apply(_currentMouse, _basePoint, _constraint);
         }
     }
@@ -156,11 +177,14 @@ public class MoveTool : ICommandTool, ITransformPreviewTool
         {
             var constrainedPoint = AxisConstraintHelper.Apply(_currentMouse, _basePoint, _constraint);
             var currentVector = constrainedPoint - _basePoint;
-            if (currentVector.Length > 0)
+            // Travado num eixo sem ter mexido o mouse ao longo dele (comum no Z): o valor vai no sentido
+            // positivo do eixo, e um valor negativo, no oposto.
+            var direction = currentVector.Length > 1e-9
+                ? currentVector.Normalize()
+                : AxisConstraintHelper.Direction(_constraint);
+            if (direction is { } dir)
             {
-                var direction = currentVector.Normalize();
-                var vector = direction * value;
-                ApplyMove(sketch, vector);
+                ApplyMove(sketch, dir * value);
             }
         }
     }
@@ -181,6 +205,18 @@ public class MoveTool : ICommandTool, ITransformPreviewTool
             yield return new LineEntity(_basePoint, _currentMouse);
         }
     }
+
+    public string GetStatusText() => (IsCopyMode ? "[Cópia] " : "") + (_currentState switch
+    {
+        State.WaitingForBasePoint => "Mover: clique no ponto de partida",
+        _ => _constraint switch
+        {
+            AxisConstraint.X => "Mover travado em X: clique o destino ou digite a distância (→ solta)",
+            AxisConstraint.Y => "Mover travado em Y: clique o destino ou digite a distância (← solta)",
+            AxisConstraint.Z => "Mover travado em Z: clique o destino ou digite a distância (↑ solta)",
+            _ => "Mover: clique o destino ou digite a distância (setas travam: → X, ← Y, ↑ Z)"
+        }
+    });
 
     public string GetMeasurementText()
     {

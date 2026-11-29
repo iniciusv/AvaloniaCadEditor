@@ -1187,35 +1187,11 @@ public partial class CadViewModel : INotifyPropertyChanged
 
 		ModelTree.BindSketch(Sketch);
 
-		SelectLineToolCommand = new RelayCommand(() =>
-		{
-			if (_selectionService.SelectedObject is IProfile faceProfile && faceProfile.Plane != null)
-			{
-				ActiveWorkPlane = faceProfile.Plane;
-			}
-			CurrentMode = EditorMode.SketchEdit;
-			CurrentTool = new DrawLineCommand();
-		});
+		SelectLineToolCommand = new RelayCommand(() => StartDrawing(new DrawLineCommand()));
 
-		SelectCircleToolCommand = new RelayCommand(() =>
-		{
-			if (_selectionService.SelectedObject is IProfile faceProfile && faceProfile.Plane != null)
-			{
-				ActiveWorkPlane = faceProfile.Plane;
-			}
-			CurrentMode = EditorMode.SketchEdit;
-			CurrentTool = new DrawCircleCommand();
-		});
+		SelectCircleToolCommand = new RelayCommand(() => StartDrawing(new DrawCircleCommand()));
 
-		SelectPolygonToolCommand = new RelayCommand(() =>
-		{
-			if (_selectionService.SelectedObject is IProfile faceProfile && faceProfile.Plane != null)
-			{
-				ActiveWorkPlane = faceProfile.Plane;
-			}
-			CurrentMode = EditorMode.SketchEdit;
-			CurrentTool = new DrawPolygonCommand();
-		});
+		SelectPolygonToolCommand = new RelayCommand(() => StartDrawing(new DrawPolygonCommand()));
 
 		SelectTrimToolCommand = new RelayCommand(() => { CurrentMode = EditorMode.SketchEdit; CurrentTool = new TrimCommand(_geometryEngine); });
 		SelectExtendToolCommand = new RelayCommand(() => { CurrentMode = EditorMode.SketchEdit; CurrentTool = new ExtendCommand(_geometryEngine); });
@@ -1775,7 +1751,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 	/// O Workplane tira o plano de uma face, de qualquer sólido da cena, em qualquer nível; a escolha da face de
 	/// um furo (<see cref="BeginFacePick"/>) realça e alterna com TAB do mesmo jeito.
 	/// </summary>
-	private bool IsPickingWorkPlaneFace => CurrentTool is SetWorkPlaneCommand || _facePick != null;
+	private bool IsPickingWorkPlaneFace => CurrentTool is SetWorkPlaneCommand || _facePick != null || IsPickingDrawingPlane;
 
 	private Func<RaycastHit, System.Threading.Tasks.Task>? _facePick;
 
@@ -1858,7 +1834,8 @@ public partial class CadViewModel : INotifyPropertyChanged
 			or Application.Commands.FilletTool
 			or Application.Commands.BooleanTool
 			or Application.Commands.ExtrudeCommand
-			or Application.Commands.SetWorkPlaneCommand;
+			or Application.Commands.SetWorkPlaneCommand
+			|| IsPickingDrawingPlane;
 		if (!isPickTool) return;
 
 		if (_pickCandidates == null)
@@ -2000,6 +1977,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 		// No esboço o que existe para marcar são linhas e círculos: o nível Sketch faz o retângulo de
 		// seleção (BoxSelector) pegá-las em vez de sólidos.
 		CurrentMode = EditorMode.SketchEdit;
+		_drawingPlanePending = false; // o plano foi escolhido aqui: o 1º clique do desenho já não o escolhe
 		SetActiveWorkPlane(wpf);
 		// By default, when entering sketch mode, grab the Select tool or Line tool
 		if (!(CurrentTool is DrawLineCommand) && !(CurrentTool is DrawCircleCommand) && !(CurrentTool is DrawPolygonCommand) && !(CurrentTool is TrimCommand) && !(CurrentTool is ExtendCommand) && !(CurrentTool is OffsetCommand))
@@ -2011,6 +1989,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 	public void ExitSketchMode()
 	{
 		CurrentMode = EditorMode.Part;
+		_drawingPlanePending = false;
 		// Chanfros/fillets suprimidos são só uma ajuda para desenhar: fora do esboço o modelo volta inteiro.
 		IsFilletSuppressed = false;
 		// Sair do esboço volta o nível (e com ele o tipo de seleção) para o da cena ou da entidade aberta.
@@ -2073,6 +2052,64 @@ public partial class CadViewModel : INotifyPropertyChanged
 	/// que se desenha, nunca vértices de outra altura. Fora do esboço, Mover/Girar seguem com o snap 3D.
 	/// </summary>
 	private bool SolidSnapOnPlaneOnly => CurrentMode == EditorMode.SketchEdit;
+
+	/// <summary>
+	/// Linha, círculo e polígono (L, C, G). Com uma face selecionada, desenham no plano dela. Senão, entrando
+	/// agora no esboço, o 1º clique escolhe o plano: numa face de qualquer sólido, desenha nela (como o
+	/// Workplane, sem precisar abrir a entidade para selecionar a face); no vazio, no plano atual.
+	/// </summary>
+	private void StartDrawing(ICommandTool tool)
+	{
+		bool wasSketching = CurrentMode == EditorMode.SketchEdit;
+		if (_selectionService.SelectedObject is IProfile faceProfile && faceProfile.Plane != null)
+		{
+			ActiveWorkPlane = faceProfile.Plane;
+			_drawingPlanePending = false;
+		}
+		else if (!wasSketching)
+		{
+			_drawingPlanePending = true;
+		}
+		CurrentMode = EditorMode.SketchEdit;
+		CurrentTool = tool;
+	}
+
+	private bool _drawingPlanePending;
+
+	/// <summary>
+	/// True enquanto o 1º clique de uma ferramenta de desenho escolhe o plano (ver <see cref="StartDrawing"/>):
+	/// o hover realça a face sob o mouse, de qualquer sólido, e o TAB alterna entre as sobrepostas.
+	/// </summary>
+	public bool IsPickingDrawingPlane =>
+		_drawingPlanePending
+		&& CurrentMode == EditorMode.SketchEdit
+		&& CurrentTool is DrawLineCommand or DrawCircleCommand or DrawPolygonCommand;
+
+	/// <summary>
+	/// O 1º clique de uma ferramenta de desenho, enquanto <see cref="IsPickingDrawingPlane"/>. Numa face, o plano
+	/// de trabalho passa a ser o dela e o clique vira o 1º ponto, sobre a face; true. No vazio, false: o clique
+	/// segue o caminho normal, no plano atual. Nos dois casos, os cliques seguintes ficam no plano escolhido.
+	/// </summary>
+	public bool TryStartDrawingOnFace(Ray ray, bool isCtrlPressed = false)
+	{
+		if (!IsPickingDrawingPlane) return false;
+		_drawingPlanePending = false;
+
+		var hit = RaycastWorkPlaneTarget(ray);
+		// O realce da face acaba aqui; o timer do hover, se ainda disparar, realçaria o sólido no meio do desenho.
+		_hoverTimer?.Stop();
+		HoveredFaceProfile = null;
+		HoveredFeatureId = null;
+		if (hit?.FeatureId == null) return false;
+
+		var plane = AvaloniaCadEditor.UI.Controls.Input.ViewportInputHandler.GetStableWorkPlane(this, hit.Value);
+		// Face no próprio plano atual (o topo de algo apoiado no XY, por exemplo): fica nele, sem criar outro.
+		bool samePlane = plane.Normal.DotProduct(ActiveWorkPlane.Normal) > 1 - 1e-6 && ActiveWorkPlane.Contains(plane.Origin);
+		if (!samePlane) EnterSketchOnFacePlane(plane);
+
+		OnPointerPressed(hit.Value.Point, isCtrlPressed);
+		return true;
+	}
 
 	public bool OnPointerPressed(Point3D worldPoint, bool isCtrlPressed = false)
 	{
@@ -2252,6 +2289,43 @@ public partial class CadViewModel : INotifyPropertyChanged
 	}
 
 	/// <summary>
+	/// Entrega o raio do mouse à ferramenta que arrasta para fora do plano de trabalho (o Mover travado
+	/// no Z, ver <see cref="IOffPlaneDragTool"/>). A viewport chama a cada movimento: depois de
+	/// <see cref="OnPointerMoved"/> quando o raio cruza o plano, e sozinho quando não cruza.
+	/// </summary>
+	public void OnPointerRay(Ray ray)
+	{
+		if (CurrentTool is not IOffPlaneDragTool { IsDraggingOffPlane: true } tool) return;
+		SyncToolPlane();
+		var (point, direction) = ToLocalRay(ray);
+		tool.OnMouseRay(Sketch, point, direction);
+		OnPropertyChanged(nameof(VcbText));
+	}
+
+	/// <summary>
+	/// O clique que conclui o arraste fora do plano. True se a ferramenta o tomou: aí o clique não segue
+	/// para <see cref="OnPointerPressed"/>, cujo ponto fica no plano e perderia a altura.
+	/// </summary>
+	public bool TryPressOffPlane(Ray ray)
+	{
+		if (CurrentTool is not IOffPlaneDragTool { IsDraggingOffPlane: true } tool) return false;
+		SyncToolPlane();
+		var (point, direction) = ToLocalRay(ray);
+		string statusBefore = StatusText;
+		tool.OnMouseRayDown(Sketch, point, direction);
+		UpdateStatusTextUnlessToolReported(CurrentSnappedPoint, statusBefore);
+		return true;
+	}
+
+	private (Point3D Point, Vector3D Direction) ToLocalRay(Ray ray)
+	{
+		var origin = new Point3D(ray.Origin.X, ray.Origin.Y, ray.Origin.Z);
+		var direction = new Vector3D(ray.Direction.X, ray.Direction.Y, ray.Direction.Z);
+		var localOrigin = ActiveWorkPlane.ToLocalSpace(origin);
+		return (localOrigin, ActiveWorkPlane.ToLocalSpace(origin + direction) - localOrigin);
+	}
+
+	/// <summary>
 	/// Move e Rotate recebem pontos locais do plano ativo e precisam dele para levar o resultado
 	/// (vetor, pivô, eixo) às coordenadas do mundo. Atualizado a cada evento, então trocar de plano
 	/// com a ferramenta ativa também funciona.
@@ -2265,7 +2339,9 @@ public partial class CadViewModel : INotifyPropertyChanged
 
 	private void UpdateStatusText(Point3D snapped)
 	{
-		string toolInstruction = CurrentTool?.GetStatusText() ?? "";
+		string toolInstruction = IsPickingDrawingPlane
+			? "Clique numa face para desenhar nela (TAB alterna), ou no vazio para o plano atual"
+			: CurrentTool?.GetStatusText() ?? "";
 		string prefix = string.IsNullOrEmpty(toolInstruction) ? "" : $"{toolInstruction} | ";
 		if (EditContext is { } context)
 		{

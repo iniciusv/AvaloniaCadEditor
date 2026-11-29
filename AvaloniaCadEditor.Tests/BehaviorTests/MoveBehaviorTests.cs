@@ -180,4 +180,87 @@ public class MoveBehaviorTests
 
         copiadas.Should().Be(1);
     }
+
+    /// <summary>
+    /// Travado no Z (seta para cima), o cursor projetado no plano de trabalho nunca sai do plano: antes, o
+    /// deslocamento dava sempre zero. A altura vem do raio do mouse.
+    /// </summary>
+    [Fact]
+    public void MoveTool_TravadoNoZ_SobePelaAlturaDoRaio()
+    {
+        var sketch = new Sketch();
+        sketch.AddFeature(new AvaloniaCadEditor.Domain.Features.BoxFeature(Point3D.Origin, 10, 10, 10) { IsSelected = true });
+        var moveTool = new MoveTool();
+        Vector3D? recebido = null;
+        moveTool.FeaturesMoved += (vector, features) => recebido = vector;
+
+        moveTool.OnMouseDown(sketch, new Point3D(40, 180, 0));
+        moveTool.IsDraggingOffPlane.Should().BeFalse("sem trava o arraste é no plano");
+        moveTool.OnKeyDown(sketch, CadKey.ArrowUp);
+        moveTool.IsDraggingOffPlane.Should().BeTrue();
+
+        // Olhando de lado (ao longo de +Y), a 25 acima do plano.
+        moveTool.OnMouseMove(sketch, new Point3D(47, 190, 0));
+        moveTool.OnMouseRay(sketch, new Point3D(43, 0, 25), new Vector3D(0, 1, 0));
+        moveTool.CurrentTranslation.Should().Be(new Vector3D(0, 0, 25));
+
+        moveTool.OnMouseRayDown(sketch, new Point3D(43, 0, 30), new Vector3D(0, 1, 0));
+        recebido.Should().Be(new Vector3D(0, 0, 30));
+    }
+
+    [Fact]
+    public void MoveTool_TravadoNoZ_EmPlanoInclinado_SobeNaNormalDoPlano()
+    {
+        var sketch = new Sketch();
+        sketch.AddFeature(new AvaloniaCadEditor.Domain.Features.BoxFeature(Point3D.Origin, 10, 10, 10) { IsSelected = true });
+        // Plano de normal X: o Z local é o X do mundo.
+        var moveTool = new MoveTool { Plane = new WorkPlane(Vector3D.UnitX, new Point3D(10, 0, 0)) };
+        Vector3D? recebido = null;
+        moveTool.FeaturesMoved += (vector, features) => recebido = vector;
+
+        moveTool.OnMouseDown(sketch, new Point3D(0, 0, 0));
+        moveTool.OnKeyDown(sketch, CadKey.ArrowUp);
+        moveTool.OnMouseRayDown(sketch, new Point3D(0, -50, 8), new Vector3D(0, 1, 0));
+
+        recebido!.Value.X.Should().BeApproximately(8, 1e-9);
+        recebido.Value.Y.Should().BeApproximately(0, 1e-9);
+        recebido.Value.Z.Should().BeApproximately(0, 1e-9);
+    }
+
+    [Fact]
+    public void MoveTool_TravadoNoZ_ValorDigitadoSemMexerOMouse_VaiNoSentidoDoEixo()
+    {
+        var sketch = new Sketch();
+        sketch.AddFeature(new AvaloniaCadEditor.Domain.Features.BoxFeature(Point3D.Origin, 10, 10, 10) { IsSelected = true });
+        var moveTool = new MoveTool();
+        Vector3D? recebido = null;
+        moveTool.FeaturesMoved += (vector, features) => recebido = vector;
+
+        moveTool.OnMouseDown(sketch, new Point3D(0, 0, 0));
+        moveTool.OnKeyDown(sketch, CadKey.ArrowUp);
+        moveTool.OnValueEntered(sketch, 20);
+
+        recebido.Should().Be(new Vector3D(0, 0, 20));
+    }
+
+    [Fact]
+    public void ClosestPointOnAxis_RaioParaleloAoEixo_NaoEscolhePosicao()
+    {
+        AxisConstraintHelper.ClosestPointOnAxis(Point3D.Origin, Vector3D.UnitZ, new Point3D(0, 0, 100), new Vector3D(0, 0, -1))
+            .Should().BeNull("olhando ao longo do eixo, todo ponto dele fica sob o cursor");
+    }
+
+    [Fact]
+    public void ClosestPointOnAxis_RaioInclinado_AchaOPontoMaisProximo()
+    {
+        // Raio que passa por (5, 0, 12) descendo na diagonal X/Z: o ponto do eixo Z por (5, 3, 0) mais
+        // perto dele é a altura em que o raio cruza x = 5.
+        var p = AxisConstraintHelper.ClosestPointOnAxis(new Point3D(5, 3, 0), Vector3D.UnitZ,
+            new Point3D(0, 0, 17), new Vector3D(1, 0, -1));
+
+        p.Should().NotBeNull();
+        p!.Value.X.Should().BeApproximately(5, 1e-9);
+        p.Value.Y.Should().BeApproximately(3, 1e-9);
+        p.Value.Z.Should().BeApproximately(12, 1e-9);
+    }
 }

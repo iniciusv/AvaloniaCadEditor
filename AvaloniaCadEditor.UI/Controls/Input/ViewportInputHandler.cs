@@ -113,6 +113,20 @@ public sealed class ViewportInputHandler
                     return;
                 }
 
+                // Mover travado no Z: o clique conclui pela altura do raio, não pelo ponto no plano.
+                if (viewModel.TryPressOffPlane(ray))
+                {
+                    requestRender();
+                    return;
+                }
+
+                // L/C/G recém-acionados: o 1º clique numa face de qualquer sólido desenha no plano dela.
+                if (viewModel.TryStartDrawingOnFace(ray, e.KeyModifiers.HasFlag(KeyModifiers.Control)))
+                {
+                    requestRender();
+                    return;
+                }
+
                 // Candidato a seleção por retângulo. O snapshot é tirado antes do clique abaixo,
                 // que pode limpar a seleção - com Ctrl o retângulo soma ao que já estava marcado.
                 // Além do SelectTool, qualquer ferramenta que escolha geometria pelo retângulo (o
@@ -434,13 +448,17 @@ public sealed class ViewportInputHandler
                     UpdateWorldUnitsPerPixel(viewModel, camera, point.Position, bounds, planeNormal, planeOrigin, intersection.Value);
                     viewModel.OnPointerMoved(intersection.Value);
                 }
+
+                // Mover travado no Z: a altura sai do raio, que vale mesmo sem cruzar o plano.
+                viewModel.OnPointerRay(ray);
             }
             
             if (viewModel.CurrentTool is Application.Commands.BooleanTool ||
                 viewModel.CurrentTool is Application.Commands.ExtrudeCommand ||
                 viewModel.CurrentTool is Application.Commands.FilletTool ||
                 viewModel.CurrentTool is Application.Commands.SelectTool ||
-                viewModel.CurrentTool is Application.Commands.SetWorkPlaneCommand)
+                viewModel.CurrentTool is Application.Commands.SetWorkPlaneCommand ||
+                viewModel.IsPickingDrawingPlane)
             {
                 viewModel.ProcessHover(ray);
             }

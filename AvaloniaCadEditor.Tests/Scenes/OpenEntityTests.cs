@@ -218,6 +218,109 @@ public class OpenEntityTests
         vm.ActiveWorkPlane.Should().Be(topoDaTampa, "o plano continua ativo para o próximo esboço");
     }
 
+    // ---------------------------------------------------------------- L/C/G escolhem a face no 1º clique
+
+    /// <summary>Como <see cref="Scene"/>, com o snap devolvendo o próprio cursor (o mock vazio daria a origem).</summary>
+    private static (CadViewModel Vm, PartInstance Bloco, BoxFeature Tampa) SceneSemSnap()
+    {
+        var osnap = new Mock<IOSnapService>();
+        osnap.Setup(o => o.GetSnappedPoint(It.IsAny<AvaloniaCadEditor.Domain.Entities.Sketch>(), It.IsAny<Point3D>(), It.IsAny<Point3D?>(), It.IsAny<AvaloniaCadEditor.Domain.Mesh.TriangleMesh?>(), It.IsAny<bool>(), It.IsAny<System.Collections.Generic.IReadOnlyList<PlaneReference>?>()))
+             .Returns((AvaloniaCadEditor.Domain.Entities.Sketch _, Point3D cursor, Point3D? _, AvaloniaCadEditor.Domain.Mesh.TriangleMesh? _, bool _, System.Collections.Generic.IReadOnlyList<PlaneReference>? _) => cursor);
+        var vm = TestUtils.CreateCadViewModel(
+            new Mock<AvaloniaCadEditor.Domain.Interfaces.IGeometryEngine>().Object, osnap.Object, null, new OpenCascadeGeometryKernel());
+        var (_, bloco, tampa) = Scene();
+        vm.Sketch.AddFeature(bloco);
+        vm.Sketch.AddFeature(tampa);
+        return (vm, bloco, tampa);
+    }
+
+    [Fact]
+    public void L_NaCena_RealcaAFaceDeQualquerSolido_EOCliqueDesenhaNela()
+    {
+        var (vm, _, _) = SceneSemSnap();
+        vm.OnKeyDown("L");
+        vm.IsPickingDrawingPlane.Should().BeTrue("sem face selecionada, o 1º clique escolhe o plano");
+
+        vm.HoverNow(RayDown());
+        vm.HoveredFeatureId.Should().BeNull("o realce é da face, não do sólido");
+        vm.HoveredFaceProfile!.Plane.Origin.Z.Should().BeApproximately(25, 1e-6, "a face de cima da tampa, sem abrir a tampa");
+
+        vm.TryStartDrawingOnFace(RayDown()).Should().BeTrue();
+        vm.ActiveWorkPlane.Normal.Z.Should().BeApproximately(1, 1e-6);
+        vm.ActiveWorkPlane.Contains(new Point3D(105, 5, 25)).Should().BeTrue();
+        vm.IsPickingDrawingPlane.Should().BeFalse("os cliques seguintes ficam no plano escolhido");
+        vm.IsSketchEditing.Should().BeTrue();
+        vm.CurrentTool.Should().BeOfType<DrawLineCommand>();
+
+        vm.OnPointerPressed(new Point3D(115, 5, 25));
+
+        var linha = vm.Sketch.Entities.OfType<AvaloniaCadEditor.Domain.Entities.LineEntity>().Should().ContainSingle().Subject;
+        var inicio = vm.ActiveWorkPlane.ToWorldSpace(linha.StartPoint);
+        var fim = vm.ActiveWorkPlane.ToWorldSpace(linha.EndPoint);
+        inicio.X.Should().BeApproximately(105, 1e-3, "o 1º ponto é o do clique na face");
+        inicio.Z.Should().BeApproximately(25, 1e-3);
+        fim.X.Should().BeApproximately(115, 1e-3);
+        fim.Z.Should().BeApproximately(25, 1e-3);
+    }
+
+    [Fact]
+    public void L_CliqueNoVazio_DesenhaNoPlanoAtual()
+    {
+        var (vm, _, _) = SceneSemSnap();
+        vm.OnKeyDown("L");
+
+        vm.TryStartDrawingOnFace(RayDown(x: 500, y: 500)).Should().BeFalse("no vazio o clique segue o caminho normal");
+
+        vm.ActiveWorkPlane.Should().Be(WorkPlane.XY);
+        vm.IsPickingDrawingPlane.Should().BeFalse();
+        vm.Sketch.WorkPlanes.Should().OnlyContain(w => w.IsBasePlane, "nenhum plano novo");
+    }
+
+    [Fact]
+    public void L_TabEscolheAFaceDeTras()
+    {
+        var (vm, _, _) = SceneSemSnap();
+        vm.OnKeyDown("L");
+        vm.HoverNow(RayDown());
+
+        vm.CycleHoveredFeature(); // a tampa
+        vm.CycleHoveredFeature(); // o bloco, atrás dela
+
+        vm.TryStartDrawingOnFace(RayDown()).Should().BeTrue();
+        vm.ActiveWorkPlane.Contains(new Point3D(105, 5, 10)).Should().BeTrue("a face de cima do bloco");
+    }
+
+    [Fact]
+    public void L_JaNoEsboco_NaoReescolheOPlano()
+    {
+        var (vm, _, _) = SceneSemSnap();
+        vm.OnKeyDown("L");
+        vm.TryStartDrawingOnFace(RayDown());
+        var plano = vm.ActiveWorkPlane;
+        vm.OnKeyDown("Escape"); // larga a linha, fica no esboço
+
+        vm.OnKeyDown("L");
+
+        vm.IsPickingDrawingPlane.Should().BeFalse("dentro do esboço o plano já está escolhido");
+        vm.ActiveWorkPlane.Should().Be(plano);
+    }
+
+    [Fact]
+    public void L_FaceNoPlanoAtual_NaoCriaPlanoNovo()
+    {
+        var (vm, _, _) = SceneSemSnap();
+        var topoDaTampa = new WorkPlane(Vector3D.UnitZ, new Point3D(95, -5, 25));
+        vm.EnterSketchOnFacePlane(topoDaTampa);
+        vm.OnKeyDown("Escape"); // sai do esboço; o plano continua ativo
+        int planos = vm.Sketch.WorkPlanes.Count;
+
+        vm.OnKeyDown("L");
+        vm.TryStartDrawingOnFace(RayDown(x: 120, y: 20)).Should().BeTrue();
+
+        vm.ActiveWorkPlane.Should().Be(topoDaTampa);
+        vm.Sketch.WorkPlanes.Count.Should().Be(planos);
+    }
+
     [Fact]
     public void RealceDeFace_PedeUmQuadroNovoAViewport()
     {

@@ -121,6 +121,43 @@ public class MoverInstanciaPeloViewportTests
         vm.Sketch.Features.OfType<PartInstance>().Single(f => f.Name == "apoiado").Placement.Translation.X.Should().BeApproximately(x0, 1e-6);
     }
 
+    /// <summary>
+    /// Travado no Z (seta para cima), a instância sobe pela altura do raio do mouse. Antes o ponto vinha
+    /// sempre do plano XY e o deslocamento em Z dava zero. O <c>at:</c> é o encadeado que o app grava
+    /// depois de girar e mover uma peça da biblioteca.
+    /// </summary>
+    [Fact]
+    public async Task TravadoNoZ_SobeAInstanciaPeloRaio()
+    {
+        using var folder = new SceneTestFolder();
+        folder.CreateScene();
+        folder.Write("Cena.cs",
+            "var bloco_copia1 = Add(new Bloco(), at: Placement.At(0, 0, 0).Then(Placement.RotationAbout(new Point3D(20, 0, 0), Vector3D.UnitX, 180)).Then(Placement.Translate(new Vector3D(40, 180, 0))), name: \"bloco_copia1\");");
+        folder.Write("Pecas/Bloco.cs", Peca);
+        var osnap = new Mock<IOSnapService>();
+        osnap.Setup(o => o.GetSnappedPoint(It.IsAny<Sketch>(), It.IsAny<Point3D>(), It.IsAny<Point3D?>(), It.IsAny<TriangleMesh?>(), It.IsAny<bool>(), It.IsAny<System.Collections.Generic.IReadOnlyList<AvaloniaCadEditor.Domain.ValueObjects.PlaneReference>?>()))
+             .Returns((Sketch _, Point3D cursor, Point3D? _, TriangleMesh? _, bool _, System.Collections.Generic.IReadOnlyList<AvaloniaCadEditor.Domain.ValueObjects.PlaneReference>? _) => cursor);
+        var vm = TestUtils.CreateCadViewModel(
+            new Mock<AvaloniaCadEditor.Domain.Interfaces.IGeometryEngine>().Object, osnap.Object, null, new PureMathGeometryKernel());
+        await vm.ScriptEditor.OpenProjectAsync(folder.Root);
+        vm.ScriptEditor.HasErrors.Should().BeFalse(vm.ScriptEditor.ErrorSummary);
+
+        var antes = vm.Sketch.Features.OfType<PartInstance>().Single(f => f.Name == "bloco_copia1");
+        double z0 = antes.Placement.Translation.Z;
+        vm.SelectionService.SelectById(vm.Sketch, antes.Id);
+        vm.CurrentTool = new MoveTool();
+        vm.OnPointerPressed(new Point3D(40, 180, 0));
+        vm.OnKeyDown("UP");
+
+        // Olhando de lado (ao longo de +Y), mirando 15 acima do plano: o raio nem cruza o XY.
+        var raio = new Ray(new System.Numerics.Vector3(40, 0, 15), new System.Numerics.Vector3(0, 1, 0));
+        vm.OnPointerRay(raio);
+        vm.TryPressOffPlane(raio).Should().BeTrue();
+
+        var depois = await EsperarReexecucao(vm, antes);
+        depois.Placement.Translation.Z.Should().BeApproximately(z0 + 15, 1e-6);
+    }
+
     [Fact]
     public async Task ReescritaQueFalha_DeixaOMotivoNoStatus_EmVezDaCoordenadaDoCursor()
     {
