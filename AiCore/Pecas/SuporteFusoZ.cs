@@ -21,7 +21,8 @@ public sealed record SuporteFusoZ : Part
     public double DistanciaEixoTubo => DistanciaFusoFurosTubo - RecuoFurosTubo;
 
     public double Largura => 30;
-    public double Espessura => 8;
+    /// <summary>20 mm (eram 8): a chapa fina fletia com o peso do gantry e dava folga ao subir e descer.</summary>
+    public double Espessura => 20;
 
     /// <summary>Quanto a chapa vai para trás do eixo do fuso: o raio do flange da porca (11) e 3 mm de borda.</summary>
     public double RecuoPlaca => 14;

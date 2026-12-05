@@ -86,7 +86,7 @@ public class FilletSuppressionTests
     }
 
     [Fact]
-    public void SairDoEsboco_ReligaOsChanfros()
+    public void SairDoEsboco_MantemOsChanfrosDesligados()
     {
         var geometryEngine = new MathGeometryEngine();
         var vm = TestUtils.CreateCadViewModel(geometryEngine, new OSnapService(geometryEngine), geometryKernel: new OpenCascadeGeometryKernel());
@@ -95,8 +95,22 @@ public class FilletSuppressionTests
         vm.IsFilletSuppressed = true;
         vm.MeshManager.SuppressFillets.Should().BeTrue();
 
+        // A opção vale em qualquer nível (cena, entidade aberta, esboço): só o próprio item do menu a religa.
         vm.ExitSketchMode();
-        vm.IsFilletSuppressed.Should().BeFalse();
+        vm.IsFilletSuppressed.Should().BeTrue();
+        vm.MeshManager.SuppressFillets.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ForaDoEsboco_DesligaEReligaOsChanfros()
+    {
+        var geometryEngine = new MathGeometryEngine();
+        var vm = TestUtils.CreateCadViewModel(geometryEngine, new OSnapService(geometryEngine), geometryKernel: new OpenCascadeGeometryKernel());
+
+        vm.IsFilletSuppressed = true;
+        vm.MeshManager.SuppressFillets.Should().BeTrue();
+
+        vm.IsFilletSuppressed = false;
         vm.MeshManager.SuppressFillets.Should().BeFalse();
     }
 }

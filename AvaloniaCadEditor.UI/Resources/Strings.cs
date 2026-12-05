@@ -122,6 +122,6 @@ public static class Strings
     public static string ProjectAllEdges => ResourceManager.GetString("ProjectAllEdges") ?? "Projection: all edges";
     public static string ProjectAllEdgesTip => ResourceManager.GetString("ProjectAllEdgesTip") ?? "Projected bodies show every edge and silhouette (hidden ones too) instead of just the outline";
     public static string SuppressFilletsTemporarily => ResourceManager.GetString("SuppressFilletsTemporarily") ?? "Hide fillets and chamfers (temporary)";
-    public static string FilletsSuppressedStatus => ResourceManager.GetString("FilletsSuppressedStatus") ?? "Fillets and chamfers hidden while sketching: the base solid corners can be snapped";
+    public static string FilletsSuppressedStatus => ResourceManager.GetString("FilletsSuppressedStatus") ?? "Fillets and chamfers hidden (display only, the code is unchanged): the base solid corners can be snapped";
     public static string FilletsRestoredStatus => ResourceManager.GetString("FilletsRestoredStatus") ?? "Fillets and chamfers restored";
 }

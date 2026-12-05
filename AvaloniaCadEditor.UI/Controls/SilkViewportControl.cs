@@ -231,10 +231,10 @@ public class SilkViewportControl : OpenGlControlBase
     }
 
     /// <summary>
-    /// Menu do botão direito: no esboço, projetar a face/sólido sob o cursor e desligar chanfros/fillets
+    /// Menu do botão direito: no esboço, projetar a face/sólido sob o cursor
     /// (<see cref="SketchContextMenuBuilder"/>); com seleção, espelhar (<see cref="MirrorContextMenuBuilder"/>);
-    /// sobre uma peça, enviá-la para a biblioteca (<see cref="LibraryContextMenuBuilder"/>).
-    /// Sem nada a oferecer o menu não abre — o clique direito continua sendo só órbita.
+    /// sobre uma peça, enviá-la para a biblioteca (<see cref="LibraryContextMenuBuilder"/>). Em qualquer nível
+    /// (cena, entidade aberta, esboço), esconder chanfros/fillets, por isso o menu sempre abre num clique sem arrastar.
     /// </summary>
     private void OpenContextMenu(Point position)
     {
@@ -253,8 +253,9 @@ public class SilkViewportControl : OpenGlControlBase
         AddGroup(MirrorContextMenuBuilder.Build(vm, RequestNextFrameRendering));
         if (vm.CurrentMode != EditorMode.SketchEdit)
             AddGroup(LibraryContextMenuBuilder.Build(vm, vm.PartTypeUnder(RayAt(position)), RequestNextFrameRendering));
+        AddGroup([ViewportMenuItems.Toggle(AvaloniaCadEditor.UI.Resources.Strings.SuppressFilletsTemporarily, vm.IsFilletSuppressed,
+            on => vm.IsFilletSuppressed = on, RequestNextFrameRendering)]);
 
-        if (items.Count == 0) return;
         new ContextMenu { ItemsSource = items }.Open(this);
     }
 

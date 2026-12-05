@@ -113,6 +113,6 @@
   <data name="ProjectAllEdges" xml:space="preserve"><value>Projection: all edges</value></data>
   <data name="ProjectAllEdgesTip" xml:space="preserve"><value>Projected bodies show every edge and silhouette (hidden ones too) instead of just the outline</value></data>
   <data name="SuppressFilletsTemporarily" xml:space="preserve"><value>Hide fillets and chamfers (temporary)</value></data>
-  <data name="FilletsSuppressedStatus" xml:space="preserve"><value>Fillets and chamfers hidden while sketching: the base solid corners can be snapped</value></data>
+  <data name="FilletsSuppressedStatus" xml:space="preserve"><value>Fillets and chamfers hidden (display only, the code is unchanged): the base solid corners can be snapped</value></data>
   <data name="FilletsRestoredStatus" xml:space="preserve"><value>Fillets and chamfers restored</value></data>
 </root>

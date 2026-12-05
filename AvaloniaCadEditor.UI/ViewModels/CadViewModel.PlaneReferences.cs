@@ -156,7 +156,7 @@ public partial class CadViewModel
 
 	/// <summary>
 	/// Chanfros e fillets desligados por enquanto: a cena mostra o sólido base, com as quinas vivas para o snap.
-	/// Não muda o modelo nem o código, e <see cref="ExitSketchMode"/> religa.
+	/// Não muda o modelo nem o código. Vale em qualquer nível e só volta pelo mesmo item do menu do botão direito.
 	/// </summary>
 	public bool IsFilletSuppressed
 	{

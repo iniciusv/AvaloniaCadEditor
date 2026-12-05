@@ -1990,8 +1990,6 @@ public partial class CadViewModel : INotifyPropertyChanged
 	{
 		CurrentMode = EditorMode.Part;
 		_drawingPlanePending = false;
-		// Chanfros/fillets suprimidos são só uma ajuda para desenhar: fora do esboço o modelo volta inteiro.
-		IsFilletSuppressed = false;
 		// Sair do esboço volta o nível (e com ele o tipo de seleção) para o da cena ou da entidade aberta.
 		SelectSelectToolCommand.Execute(null);
 	}

@@ -8,8 +8,9 @@ using static AvaloniaCadEditor.UI.Controls.Input.ContextMenus.ViewportMenuItems;
 namespace AvaloniaCadEditor.UI.Controls.Input.ContextMenus;
 
 /// <summary>
-/// Menu do botão direito no esboço: projetar no plano a face ou o sólido sob o cursor (ou tirar a projeção),
-/// limpar as projeções do plano e desligar por enquanto os chanfros/fillets.
+/// Menu do botão direito no esboço: projetar no plano a face ou o sólido sob o cursor (ou tirar a projeção) e
+/// limpar as projeções do plano. Desligar chanfros/fillets vale em qualquer nível e fica no
+/// <see cref="SilkViewportControl"/>.
 /// </summary>
 internal static class SketchContextMenuBuilder
 {
@@ -33,8 +34,6 @@ internal static class SketchContextMenuBuilder
         if (vm.HasProjections)
             items.Add(Action(Strings.ClearProjections, vm.ClearProjections, requestRender));
 
-        if (items.Count > 0) items.Add(new Separator());
-        items.Add(Toggle(Strings.SuppressFilletsTemporarily, vm.IsFilletSuppressed, on => vm.IsFilletSuppressed = on, requestRender));
         return items;
     }
 }
