@@ -75,12 +75,12 @@ public class CheckCommandProcessTests
 
     /// <summary>
     /// O executável do app na mesma configuração dos testes
-    /// (ex.: AvaloniaCadEditor.UI/bin/Debug/net10.0-windows/AvaloniaCadEditor.UI.exe).
+    /// (ex.: AvaloniaCadEditor.UI/bin/Debug/net10.0/AvaloniaCadEditor.UI[.exe]).
     /// </summary>
     private static string FindUiExecutable()
     {
         var testBin = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-        string framework = testBin.Name;                 // net10.0-windows
+        string framework = testBin.Name;                 // net10.0
         string configuration = testBin.Parent!.Name;     // Debug / Release
 
         var dir = testBin;
@@ -90,7 +90,8 @@ public class CheckCommandProcessTests
         }
         dir.Should().NotBeNull("os testes rodam dentro da pasta da solução");
 
-        string exe = Path.Combine(dir!.FullName, "AvaloniaCadEditor.UI", "bin", configuration, framework, "AvaloniaCadEditor.UI.exe");
+        string exeName = OperatingSystem.IsWindows() ? "AvaloniaCadEditor.UI.exe" : "AvaloniaCadEditor.UI";
+        string exe = Path.Combine(dir!.FullName, "AvaloniaCadEditor.UI", "bin", configuration, framework, exeName);
         File.Exists(exe).Should().BeTrue($"o app precisa estar compilado em {exe}");
         return exe;
     }

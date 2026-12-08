@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Testes do Harness. net10.0-windows porque os testes headless usam o kernel OCCT e o
+  <!-- Testes do Harness. net10.0 porque os testes headless usam o kernel OCCT e o
        avaliador Roslyn reais (Infrastructure), como os de Drafting em AvaloniaCadEditor.Tests. -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>

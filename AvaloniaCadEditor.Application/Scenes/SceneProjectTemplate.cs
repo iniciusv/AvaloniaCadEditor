@@ -17,7 +17,21 @@ public sealed record SceneToolPaths(string AvaloniaCadDirectory, string CheckExe
 {
     /// <summary>Caminhos do processo atual (o app em execução).</summary>
     public static SceneToolPaths FromCurrentProcess() =>
-        new(AppContext.BaseDirectory, Environment.ProcessPath ?? "AvaloniaCadEditor.UI.exe");
+        new(AppContext.BaseDirectory, ResolveExecutable());
+
+    /// <summary>
+    /// O executável do app. Quando o processo foi iniciado por <c>dotnet app.dll</c> (comum no Linux),
+    /// <see cref="Environment.ProcessPath"/> aponta para o host <c>dotnet</c>, que não aceita
+    /// <c>check &lt;pasta&gt;</c>; nesse caso usa o apphost ao lado das DLLs.
+    /// </summary>
+    private static string ResolveExecutable()
+    {
+        string name = OperatingSystem.IsWindows() ? "AvaloniaCadEditor.UI.exe" : "AvaloniaCadEditor.UI";
+        string? process = Environment.ProcessPath;
+        bool isDotnetHost = process != null &&
+            string.Equals(Path.GetFileNameWithoutExtension(process), "dotnet", StringComparison.OrdinalIgnoreCase);
+        return process != null && !isDotnetHost ? process : Path.Combine(AppContext.BaseDirectory, name);
+    }
 }
 
 /// <summary>

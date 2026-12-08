@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.OpenGL;
 using System;
 
 namespace AvaloniaCadEditor;
@@ -25,6 +26,18 @@ sealed class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            // No Linux o padrão do Avalonia é GLX com OpenGL Core Profile, onde os shaders do
+            // viewport (GLSL ES 1.00, sem #version) não compilam. Pede OpenGL ES, o mesmo ambiente
+            // que o ANGLE dá no Windows, com GLX e renderização por software como alternativas.
+            .With(new X11PlatformOptions
+            {
+                RenderingMode = new[] { X11RenderingMode.Egl, X11RenderingMode.Glx, X11RenderingMode.Software },
+                GlProfiles = new[]
+                {
+                    new GlVersion(GlProfileType.OpenGLES, 3, 0),
+                    new GlVersion(GlProfileType.OpenGLES, 2, 0),
+                },
+            })
 #if DEBUG
             .WithDeveloperTools()
 #endif

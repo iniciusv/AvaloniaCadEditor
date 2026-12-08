@@ -149,6 +149,11 @@ public class SilkViewportControl : OpenGlControlBase
             }
 
             _shaderManager.Dispose(_gl);
+            if (_depthBuffer != 0)
+            {
+                _gl.DeleteRenderbuffer(_depthBuffer);
+                _depthBuffer = 0;
+            }
             _gl.Dispose();
             _gl = null;
         }
@@ -156,10 +161,50 @@ public class SilkViewportControl : OpenGlControlBase
         base.OnOpenGlDeinit(gl);
     }
 
+    // Depth buffer próprio, de 24 bits. Num contexto OpenGL ES (ANGLE no Windows, EGL no Linux) o
+    // Avalonia cria o framebuffer do controle com GL_DEPTH_COMPONENT16; com near 0,1 e far de
+    // 10 000+ isso não separa as faces e as de trás vazam pelas da frente (medido no Mesa/EGL:
+    // 16 bits). Quando o framebuffer já vem com 24 bits ou mais, nada é trocado.
+    private uint _depthBuffer;
+    private int _depthWidth;
+    private int _depthHeight;
+
+    /// <summary>
+    /// Garante que <paramref name="fb"/> tenha um depth de 24 bits do tamanho do controle em pixels.
+    /// Reanexa a cada frame porque o Avalonia pode recriar o framebuffer ao redimensionar.
+    /// </summary>
+    private void EnsureDepthBuffer(GL gl, int fb)
+    {
+        gl.GetFramebufferAttachmentParameter(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment,
+            FramebufferAttachmentParameterName.DepthSize, out int depthBits);
+        bool attached = _depthBuffer != 0 && depthBits >= 24;
+
+        double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        var size = PixelSize.FromSize(Bounds.Size, scale);
+        if (attached && size.Width == _depthWidth && size.Height == _depthHeight) return;
+        if (!attached && depthBits >= 24) return; // o framebuffer do Avalonia já tem precisão suficiente
+
+        if (_depthBuffer == 0) _depthBuffer = gl.GenRenderbuffer();
+        gl.BindRenderbuffer(RenderbufferTarget.Renderbuffer, _depthBuffer);
+        if (size.Width != _depthWidth || size.Height != _depthHeight)
+        {
+            gl.RenderbufferStorage(RenderbufferTarget.Renderbuffer, InternalFormat.DepthComponent24,
+                (uint)size.Width, (uint)size.Height);
+            _depthWidth = size.Width;
+            _depthHeight = size.Height;
+        }
+        gl.BindRenderbuffer(RenderbufferTarget.Renderbuffer, 0);
+
+        gl.BindFramebuffer(FramebufferTarget.Framebuffer, (uint)fb);
+        gl.FramebufferRenderbuffer(FramebufferTarget.Framebuffer, FramebufferAttachment.DepthAttachment,
+            RenderbufferTarget.Renderbuffer, _depthBuffer);
+    }
+
     protected override void OnOpenGlRender(GlInterface gl, int fb)
     {
         if (_gl == null || Bounds.Height == 0 || Bounds.Width == 0) return;
 
+        EnsureDepthBuffer(_gl, fb);
         _gl.Viewport(0, 0, (uint)Bounds.Width, (uint)Bounds.Height);
         _gl.Clear((uint)(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit));
 

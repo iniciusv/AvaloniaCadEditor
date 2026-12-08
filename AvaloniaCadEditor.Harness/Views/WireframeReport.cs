@@ -51,37 +51,27 @@ public static class WireframeReport
             .ToList();
 
         // Corta pelo orçamento: as ocultas menores primeiro, depois as visíveis menores. A lista
-        // está ordenada (visíveis, depois ocultas; cada grupo do maior para o menor). Primeiro uma
-        // estimativa rápida; depois o texto de verdade, cortando até caber.
-        var kept = new List<Entry>(entries);
-        var omitted = new List<Entry>();
-        void DropOne()
+        // está ordenada (visíveis, depois ocultas; cada grupo do maior para o menor), então a ordem
+        // de descarte é fixa. Busca binária pelo menor número de descartes cujo texto renderizado
+        // cabe: o resultado não depende de Environment.NewLine (CRLF no Windows, LF no Linux).
+        var dropOrder = entries.Where(e => !e.Visible).Reverse()
+            .Concat(entries.Where(e => e.Visible).Reverse()).ToList();
+
+        string RenderDropping(int count)
         {
-            var drop = kept.LastOrDefault(e => !e.Visible) ?? kept[^1];
-            kept.Remove(drop);
-            omitted.Add(drop);
+            var dropped = new HashSet<object>(dropOrder.Take(count), ReferenceEqualityComparer.Instance);
+            var kept = entries.Where(e => !dropped.Contains(e)).ToList();
+            return Render(head.ToString(), kept, dropOrder.Take(count).ToList(), includeHidden, maxChars);
         }
 
-        int total = head.Length + SectionsCost + kept.Sum(Cost);
-        while (kept.Count > 0 && total > maxChars)
+        int lo = 0, hi = dropOrder.Count;
+        while (lo < hi)
         {
-            total -= Cost(kept.LastOrDefault(e => !e.Visible) ?? kept[^1]);
-            if (omitted.Count == 0) total += OmittedLineCost;
-            DropOne();
+            int mid = (lo + hi) / 2;
+            if (RenderDropping(mid).Length <= maxChars) hi = mid; else lo = mid + 1;
         }
-
-        string text = Render(head.ToString(), kept, omitted, includeHidden, maxChars);
-        while (kept.Count > 0 && text.Length > maxChars)
-        {
-            DropOne();
-            text = Render(head.ToString(), kept, omitted, includeHidden, maxChars);
-        }
-        return text;
+        return RenderDropping(lo);
     }
-
-    /// <summary>Estimativa dos títulos das seções e da linha de omitidas, para o corte rápido.</summary>
-    private const int SectionsCost = 90;
-    private const int OmittedLineCost = 130;
 
     private static string Render(string head, List<Entry> kept, List<Entry> omitted, bool includeHidden, int maxChars)
     {
@@ -108,9 +98,6 @@ public static class WireframeReport
 
         return sb.ToString();
     }
-
-    /// <summary>Caracteres de uma linha no texto: o corpo mais "- L12 " e a quebra.</summary>
-    private static int Cost(Entry e) => e.Body.Length + 8;
 
     private static void AppendHeader(StringBuilder sb, HiddenLineResult result, ProjectionBasis basis, WireframeHeader header, bool includeHidden)
     {

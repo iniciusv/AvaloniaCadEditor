@@ -60,15 +60,15 @@ nem UI (kernel e avaliador chegam pelas portas do Application). `ArchitectureTes
 |---|---|---|
 | `AvaloniaCadEditor.Domain` | `net10.0` | Features, perfis, value objects, malha, API `Scene` dos scripts. **Zero dependências.** |
 | `AvaloniaCadEditor.Application` | `net10.0` | Ferramentas, serviços de cena, mutadores Roslyn, camada de IA. **Zero referências a Infrastructure.** |
-| `AvaloniaCadEditor.Infrastructure` | `net10.0-windows` x64 | OCCT (`OcctNet.Wrapper`), Roslyn evaluator/navigator, reconstrução, STL, settings JSON. |
-| `AvaloniaCadEditor.UI` | `net10.0-windows` x64 | Avalonia 12 + Silk.NET OpenGL, ViewModels, render passes, CLI `check`. |
+| `AvaloniaCadEditor.Infrastructure` | `net10.0` x64 | OCCT (`OcctNet.Wrapper`), Roslyn evaluator/navigator, reconstrução, STL, settings JSON. |
+| `AvaloniaCadEditor.UI` | `net10.0` x64 | Avalonia 12 + Silk.NET OpenGL, ViewModels, render passes, CLI `check`. |
 | `AiCore` | `net10.0` | Cliente LLM e `IAiProtocol`, sem dependências externas (BCL só). **Também é uma pasta de cena** (ver §7). |
 | `AvaloniaCadEditor.Analysis` | `net10.0` | Análise de modelo, pura: `FactExtractor` (o **único** percurso da árvore que acumula `Placement`s → `PrimitiveFact`s com papel e nome estável) e `RelationAnalyzer` (alinhamentos, quase-alinhamentos, coaxiais, padrões com passo, planos de simetria). **Só depende do Domain.** Consumida pelo desenho e pelas guias de referência. |
 | `AvaloniaCadEditor.Drafting` | `net10.0` | Desenho técnico da peça isolada: projeta os fatos numa vista padrão, escolhe as cotas com hierarquia e as encaixa em fileiras. Depende de Domain e Analysis; a UI o consome (`UI/Drafting/`) e o core não depende dele. |
 | `AvaloniaCadEditor.Harness` | `net10.0` | Harness de ferramentas da IA: laço de agente, papéis Editor/Inspetor, `ICadTool`s de consulta/edição/verificação, vista em texto (HLR em CPU), fallback de tool calling em texto. Detalhes em [`Harness/README.md`](AvaloniaCadEditor.Harness/README.md). |
-| `AvaloniaCadEditor.PromptEval` | `net10.0-windows` | Console que compara perfis de pré-prompt, modelos, endpoints e modo com/sem ferramentas sobre casos fixos, com checks textuais e geométricos. Detalhes em [`PromptEval/README.md`](AvaloniaCadEditor.PromptEval/README.md). |
-| `AvaloniaCadEditor.Tests` | `net10.0-windows` | xunit + FluentAssertions + Moq. Testes do app. |
-| `AvaloniaCadEditor.Harness.Tests` | `net10.0-windows` | Testes do Harness + `ArchitectureTests` (sentido das referências entre projetos). |
+| `AvaloniaCadEditor.PromptEval` | `net10.0` | Console que compara perfis de pré-prompt, modelos, endpoints e modo com/sem ferramentas sobre casos fixos, com checks textuais e geométricos. Detalhes em [`PromptEval/README.md`](AvaloniaCadEditor.PromptEval/README.md). |
+| `AvaloniaCadEditor.Tests` | `net10.0` | xunit + FluentAssertions + Moq. Testes do app. |
+| `AvaloniaCadEditor.Harness.Tests` | `net10.0` | Testes do Harness + `ArchitectureTests` (sentido das referências entre projetos). |
 
 **A regra:** a seta nunca inverte. `Application` não conhece `Infrastructure` — é por isso que o
 kernel geométrico pôde ser trocado três vezes sem tocar em regra de negócio nem em UI (ver
