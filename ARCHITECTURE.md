@@ -219,6 +219,7 @@ de todo o resto. Falha segura: fingerprint `null` = sem cache, nunca cache errad
 | Criar um comando de UI que faz trabalho assíncrono | `UI/ViewModels/RelayCommand.cs` | use o construtor `RelayCommand(Func<Task>, onError, canExecute)`: um lambda `async` no construtor de `Action` vira `async void` e a exceção derruba o app. `AsyncCommandTests` reprova o lambda `async` sem tratador |
 | Mudar a árvore ou o inspector | `UI/ViewModels/ModelTreeViewModel.cs`, `PropertyInspectorViewModel.cs` | o inspector escreve no **código**, não no objeto |
 | Mudar o export para o SketchUp (COLLADA `.dae`) | `Application/Export/SceneExportCollector.cs` (o que vira componente, grupo ou pasta), `Infrastructure/Export/Collada/ColladaDocument.cs` (o XML), porta `Application/Interfaces/ISceneFileWriter.cs` | peça = componente por `(Definition.Id, cor)` dentro de uma pasta pelo tipo; sólido solto = grupo; instância **espelhada** sai como grupo com a malha do mundo. Números sempre em `InvariantCulture`. Outro formato = outro `ISceneFileWriter`, sem tocar no coletor |
+| Mudar a exportação de objetos para STL sem a janela (`list`, `export`) | `Application/Export/SceneObjectExportService.cs` (avaliar, achar pelo nome, construir, gravar), `Application/Export/SceneObjectCatalog.cs` (o que é objeto, resolução de nomes), `Application/Export/MeshClosureCheck.cs`, `UI/Cli/ListCommand.cs`, `UI/Cli/ExportCommand.cs`, `UI/Cli/SceneObjectArgs.cs` | objeto = feature de topo que não é ferramenta. Peça sai no **referencial dela** (a malha da `Definition`; espelhada na montagem, espelhada em X para não trocar de mão), sólido solto no mundo; `--mundo` tudo como na montagem. `--fino` só endurece os settings do usuário (`SceneObjectExportService.Fine`). Um kernel por serviço e uma resolução só: o cache por definição do kernel não separa resoluções. Mesmos exit codes do `check`. Plano: `docs/planos/2026-12-08-exportar-stl-pela-linha-de-comando.md` |
 | Mudar a validação headless | `UI/Cli/CheckCommand.cs`, `Application/Scenes/SceneCheckService.cs` | exit codes: 0 ok, 1 erro de cena, 2 uso/pasta inválida. O resumo traz a editabilidade; `--estilo` lista os avisos (CAD0201) e `--strict` faz o CAD0200 reprovar |
 | Mexer nas configurações de tesselação | `Infrastructure/Settings/JsonTessellationSettingsProvider.cs`, `Domain/Settings/TessellationSettings.cs` | **leia §5.7 antes** — o cache validado por data não é desperdício |
 | Mudar a composição / injeção | `UI/App.axaml.cs` | ciclo `CadViewModel` ↔ `SceneScriptViewModel`, ver §6.1 |
@@ -403,6 +404,10 @@ dotnet test AvaloniaCadEditor.Harness.Tests/AvaloniaCadEditor.Harness.Tests.cspr
 
 # Validar uma cena sem abrir a janela: 0 = ok, 1 = erro de cena, 2 = uso/pasta inválida
 AvaloniaCadEditor.UI.exe check AiCore --geometry
+
+# Listar os objetos de uma cena e exportar alguns para STL (peça no referencial dela), sem a janela
+AvaloniaCadEditor.UI.exe list Teste2 --medir
+AvaloniaCadEditor.UI.exe export Teste2 --nome endstop --nome adaptador_endstop -o stl --fino
 ```
 
 **Armadilha de build:** com o app aberto, o build falha com `MSB3021`/`MSB3027` ("O arquivo é

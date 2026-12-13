@@ -55,6 +55,35 @@ public class CheckCommandProcessTests
         output.Should().Contain(".csproj");
     }
 
+    [Fact]
+    public void List_EExport_GravamOSTLDoObjetoPedido()
+    {
+        using var folder = new SceneTestFolder("CenaExport");
+        folder.CreateScene();
+        string output = Path.Combine(folder.Parent, "stl");
+
+        var (listExit, listOutput) = RunCheck($"list \"{folder.Root}\" --json");
+        listExit.Should().Be(0, because: listOutput);
+        listOutput.Should().Contain("\"name\": \"base_1\"");
+
+        var (exitCode, exportOutput) = RunCheck($"export \"{folder.Root}\" --nome base_1 -o \"{output}\"");
+        exitCode.Should().Be(0, because: exportOutput);
+        exportOutput.Should().Contain("OK: 1 arquivo(s) gravado(s).");
+        new FileInfo(Path.Combine(output, "base_1.stl")).Length.Should().Be(84 + 12 * 50, "uma caixa são 12 triângulos");
+    }
+
+    [Fact]
+    public void Export_SemNome_Retorna2()
+    {
+        using var folder = new SceneTestFolder("CenaExportSemNome");
+        folder.CreateScene();
+
+        var (exitCode, output) = RunCheck($"export \"{folder.Root}\"");
+
+        exitCode.Should().Be(2, because: output);
+        output.Should().Contain("--todos");
+    }
+
     private static (int ExitCode, string Output) RunCheck(string arguments)
     {
         var psi = new ProcessStartInfo(FindUiExecutable(), arguments)

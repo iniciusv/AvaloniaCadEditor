@@ -19,6 +19,19 @@ sealed class Program
             return;
         }
 
+        // `list <pasta>` e `export <pasta> --nome X -o saida`: objetos da cena para STL, sem a janela.
+        if (AvaloniaCadEditor.UI.Cli.ListCommand.IsInvocation(args))
+        {
+            Environment.ExitCode = AvaloniaCadEditor.UI.Cli.ListCommand.Run(args);
+            return;
+        }
+
+        if (AvaloniaCadEditor.UI.Cli.ExportCommand.IsInvocation(args))
+        {
+            Environment.ExitCode = AvaloniaCadEditor.UI.Cli.ExportCommand.Run(args);
+            return;
+        }
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
