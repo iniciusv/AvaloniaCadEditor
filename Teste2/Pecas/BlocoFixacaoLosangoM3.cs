@@ -1,16 +1,19 @@
 /// <summary>
 /// Bloco de fixação com 4 furos passantes para M3 ao longo de X, em losango na face YZ: um em cima e um
-/// embaixo, no meio da largura, e dois lado a lado (fixacao_a e fixacao_b) na meia altura, 10 mm entre centros.
+/// embaixo, no meio da largura, e dois lado a lado (fixacao_a_oposta e fixacao_b_oposta) na meia altura, 10 mm
+/// entre centros. Os dois da meia altura têm o furo vazando a peça, mas o bolsão sextavado da porca só existe na
+/// face X = 0 e tem <c>ProfundidadeSextavado</c> (15 mm) de fundo.
 /// Segue o padrão do <see cref="BlocoFixacaoPontaM3"/>: cada furo tem alojamento nas duas bocas (cabeça
 /// de um lado, porca ou cabeça do outro). O de cima e o de baixo têm rebaixo cilíndrico Ø6,5 × 3;
-/// fixacao_a e fixacao_b têm alojamento sextavado para a porca (<see cref="FuroSextavadoM3"/>).
+/// as fixações laterais têm alojamento sextavado fundo para a porca (<see cref="FuroSextavadoM3"/>).
 /// O corpo tem chanfro de 1 mm em todas as arestas; furos e alojamentos ficam com as arestas vivas.
 /// Origem local (0, 0, 0) no canto inferior; X = espessura (sentido dos furos), Y = largura, Z = altura.
 /// </summary>
 public sealed record BlocoFixacaoLosangoM3(
     double Espessura = 20,
     double Largura = 20,
-    double Altura = 40) : Part
+    double Altura = 40,
+    double ProfundidadeSextavado = 15) : Part
 {
     protected override IFeature Build()
     {
@@ -31,14 +34,12 @@ public sealed record BlocoFixacaoLosangoM3(
         var furo_cima_oposto = new FuroRebaixado(new Point3D(0, 10, 35), Vector3D.UnitX, Espessura, 3.4, 6.5, 3).Instance("furo_cima_oposto");
         var furo_baixo_oposto = new FuroRebaixado(new Point3D(0, 10, 5), Vector3D.UnitX, Espessura, 3.4, 6.5, 3).Instance("furo_baixo_oposto");
 
-        // Fixações lado a lado na meia altura: sextavado para a porca nas duas bocas.
-        var fixacao_a = new FuroSextavadoM3(new Point3D(Espessura, 5, 20), paraTras, Espessura).Instance("fixacao_a");
-        var fixacao_b = new FuroSextavadoM3(new Point3D(Espessura, 15, 20), paraTras, Espessura).Instance("fixacao_b");
-        var fixacao_a_oposta = new FuroSextavadoM3(new Point3D(0, 5, 20), Vector3D.UnitX, Espessura).Instance("fixacao_a_oposta");
-        var fixacao_b_oposta = new FuroSextavadoM3(new Point3D(0, 15, 20), Vector3D.UnitX, Espessura).Instance("fixacao_b_oposta");
+        // Fixações lado a lado na meia altura: furo vazando a peça, bolsão sextavado de 15 mm só pela face X = 0.
+        var fixacao_a_oposta = new FuroSextavadoM3(new Point3D(0, 5, 20), Vector3D.UnitX, Espessura, ProfundidadeSextavado).Instance("fixacao_a_oposta");
+        var fixacao_b_oposta = new FuroSextavadoM3(new Point3D(0, 15, 20), Vector3D.UnitX, Espessura, ProfundidadeSextavado).Instance("fixacao_b_oposta");
 
         return BooleanFeature.CreateDifference("bloco_fixacao_losango_m3", corpo_chanfrado,
             furo_cima, furo_baixo, furo_cima_oposto, furo_baixo_oposto,
-            fixacao_a, fixacao_b, fixacao_a_oposta, fixacao_b_oposta);
+            fixacao_a_oposta, fixacao_b_oposta);
     }
 }
