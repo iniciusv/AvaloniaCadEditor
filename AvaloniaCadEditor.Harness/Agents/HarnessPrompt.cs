@@ -36,6 +36,10 @@ public static class HarnessPrompt
           como as peças da cena: Add(new Tipo(...), at: ...) em Cena.cs, ou .Instance("nome") dentro do Build()
           de outra peça (os vazios, marcados "vazio", são para subtrair). Não reescreva a peça importada.
 
+        IMPRIMIR:
+        - Se o usuário pedir um STL para imprimir ou fatiar e export_stl estiver entre as ferramentas, use-a com
+          os nomes de list_targets e repasse os caminhos gravados. Exportar não pede mudança no código.
+
         EDITAR:
         - Para mover ou girar uma instância inteira, use translate_instance / rotate_instance.
         - Para mudanças pequenas no código, use replace_in_file (trecho exato) em vez de reescrever o arquivo.

@@ -114,9 +114,24 @@ erro: o fatiador costuma consertar, mas é bom saber antes.
 
 ### Fase 2 (depois)
 
-- [ ] Ferramentas do Harness `export_stl` (e `list` já existe como `list_targets`), usando o mesmo serviço
+- [x] Ferramenta do Harness `export_stl` (o `list` já existe como `list_targets`), usando o mesmo serviço
+      (`ExportFeaturesAsync`, sobre a cópia de trabalho do turno). Detalhes abaixo
 - [ ] Botão da UI passando pelo serviço (exportar no referencial da peça)
 - [ ] Sólidos dentro de peças (`instancia/solido`), `--juntar` num arquivo, 3MF
+
+### Ferramenta `export_stl` da IA do chat
+
+- `Harness/Tools/Export/ExportStlTool.cs`: argumentos `targets` (lista; texto com vírgulas também vale, para
+  modelos sem tool calling nativo), `all`, `frame` (`local`/`world`) e `fine` (padrão **true**: quem pede
+  pelo chat quer imprimir). Responde com o relatório do serviço e avisa quando exportou alterações do turno
+  que o usuário ainda não aplicou.
+- As dependências vêm da composição (`StlExportSetup`: fábrica de kernel, `IStlService`, settings da tela e
+  pasta), porque o Harness não conhece a Infrastructure. Sem o setup, a ferramenta não existe.
+- **A pasta é fixa**: `Documentos/AvaloniaCad/STL`, ou `StlExportFolder` no `harness_settings.json`. O modelo
+  escolhe os objetos, nunca o caminho, para não gravar onde não deve.
+- `IsReadOnly = false`: grava em disco, então não vai para o Inspetor nem para o cache de resultados do laço.
+- Kernel novo a cada chamada: o das outras ferramentas constrói na resolução da tela, e o cache por Id de
+  forma não separa resoluções.
 
 ## Riscos
 

@@ -18,6 +18,12 @@ public class HarnessSettings
     /// <summary>Rodar o Inspetor antes de cada pedido e mandar o resumo ao Editor ("Notas geométricas").</summary>
     public bool PreInspection { get; set; } = true;
 
+    /// <summary>
+    /// Pasta onde a ferramenta <c>export_stl</c> grava os STLs. Null = <c>Documentos/AvaloniaCad/STL</c>
+    /// (<see cref="Tools.Export.StlExportSetup.DefaultFolder"/>). Sem controle na interface: edite o JSON.
+    /// </summary>
+    public string? StlExportFolder { get; set; }
+
     /// <summary>Ids das skills ligadas (<see cref="Skills.SkillRegistry"/>); vão no system prompt de toda a conversa.</summary>
     public List<string> Skills { get; set; } = new();
 

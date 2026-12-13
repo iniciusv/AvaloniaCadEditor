@@ -7,6 +7,7 @@ using AvaloniaCadEditor.Harness.Agents;
 using AvaloniaCadEditor.Harness.Inspection;
 using AvaloniaCadEditor.Harness.Skills;
 using AvaloniaCadEditor.Harness.Tools;
+using AvaloniaCadEditor.Harness.Tools.Export;
 using AvaloniaCadEditor.Harness.Tools.Query;
 
 namespace AvaloniaCadEditor.Harness;
@@ -45,7 +46,8 @@ public sealed class HarnessChatSession : ICadScriptChatSession
         InspectorAgent? inspector = null,
         bool preInspection = true,
         IReadOnlyList<HarnessSkill>? skills = null,
-        SkillRegistry? skillRegistry = null)
+        SkillRegistry? skillRegistry = null,
+        StlExportSetup? stlExport = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _protocol = protocol ?? throw new ArgumentNullException(nameof(protocol));
@@ -57,6 +59,7 @@ public sealed class HarnessChatSession : ICadScriptChatSession
         _skillRegistry = skillRegistry ?? SkillRegistry.Default();
         ActiveSkills = skills ?? Array.Empty<HarnessSkill>();
         if (inspector != null) _tools = new ToolRegistry(_tools.All.Append(new InspectTool(inspector)));
+        if (stlExport != null) _tools = new ToolRegistry(_tools.All.Append(new ExportStlTool(stlExport)));
         _loop = new AgentLoop(send);
         Limits = limits ?? AgentLimits.Remote;
         ResetHistory();

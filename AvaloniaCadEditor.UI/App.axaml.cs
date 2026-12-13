@@ -56,8 +56,15 @@ public partial class App : Avalonia.Application
 			// Harness de ferramentas da IA: ligado só aqui. Cada sessão ganha um kernel próprio, para o
 			// cache das ferramentas não invalidar o da UI.
 			var harnessStore = new AvaloniaCadEditor.Harness.Roles.JsonHarnessSettingsStore();
+			// export_stl: grava em Documentos/AvaloniaCad/STL (ou StlExportFolder do harness_settings.json),
+			// com um kernel novo a cada exportação e os settings de tesselação da tela.
+			var stlExport = new AvaloniaCadEditor.Harness.Tools.Export.StlExportSetup(
+				() => new AvaloniaCadEditor.Infrastructure.OpenCascade.OpenCascadeGeometryKernel(),
+				new AvaloniaCadEditor.Infrastructure.IO.StlService(),
+				settingsProvider.GetSettings,
+				AvaloniaCadEditor.Harness.Tools.Export.StlExportSetup.DefaultFolder());
 			var harnessFactory = new AvaloniaCadEditor.Harness.HarnessSessionFactory(aiSettingsProvider, harnessStore, evaluator,
-				() => new AvaloniaCadEditor.Infrastructure.OpenCascade.OpenCascadeGeometryKernel());
+				() => new AvaloniaCadEditor.Infrastructure.OpenCascade.OpenCascadeGeometryKernel(), stlExport: stlExport);
 			var harnessSettings = new AvaloniaCadEditor.UI.ViewModels.Harness.HarnessSettingsViewModel(harnessStore, harnessFactory);
 			viewModel.AiChat = new AvaloniaCadEditor.UI.ViewModels.AiChatViewModel(viewModel, scriptEditor, evaluator, aiSettingsProvider, harness: harnessSettings);
 

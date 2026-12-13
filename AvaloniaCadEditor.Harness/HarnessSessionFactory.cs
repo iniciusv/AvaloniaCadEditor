@@ -5,6 +5,7 @@ using AvaloniaCadEditor.Application.Interfaces;
 using AvaloniaCadEditor.Harness.Agents;
 using AvaloniaCadEditor.Harness.Roles;
 using AvaloniaCadEditor.Harness.Skills;
+using AvaloniaCadEditor.Harness.Tools.Export;
 
 namespace AvaloniaCadEditor.Harness;
 
@@ -20,11 +21,15 @@ public sealed class HarnessSessionFactory
     private readonly ISceneEvaluator _evaluator;
     private readonly Func<IGeometryKernel> _kernelFactory;
     private readonly ToolSendDelegate? _send;
+    private readonly StlExportSetup? _stlExport;
 
     /// <param name="kernelFactory">Um kernel novo por sessão: o cache das ferramentas não mexe no da UI.</param>
+    /// <param name="stlExport">Liga a ferramenta <c>export_stl</c>; a pasta pode ser trocada pelo
+    /// <see cref="HarnessSettings.StlExportFolder"/>. Null = sem a ferramenta.</param>
     public HarnessSessionFactory(IAiSettingsProvider appSettings, IHarnessSettingsStore harnessSettings, ISceneEvaluator evaluator,
-        Func<IGeometryKernel> kernelFactory, ToolSendDelegate? send = null)
+        Func<IGeometryKernel> kernelFactory, ToolSendDelegate? send = null, StlExportSetup? stlExport = null)
     {
+        _stlExport = stlExport;
         _appSettings = appSettings ?? throw new ArgumentNullException(nameof(appSettings));
         _harnessSettings = harnessSettings ?? throw new ArgumentNullException(nameof(harnessSettings));
         _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
@@ -68,7 +73,12 @@ public sealed class HarnessSessionFactory
             (skills.Count > 0 ? " · skills: " + string.Join(", ", skills.Select(s => s.Id)) : "") +
             (warnings.Count > 0 ? " · ⚠ " + string.Join(" ", warnings) : "");
 
+        var stlExport = _stlExport != null && !string.IsNullOrWhiteSpace(harness.StlExportFolder)
+            ? _stlExport with { OutputFolder = harness.StlExportFolder! }
+            : _stlExport;
+
         return new HarnessChatSession(options, protocol, _evaluator, _kernelFactory(), limits, send: _send,
-            inspector: inspector, preInspection: harness.PreInspection, skills: skills, skillRegistry: Skills);
+            inspector: inspector, preInspection: harness.PreInspection, skills: skills, skillRegistry: Skills,
+            stlExport: stlExport);
     }
 }

@@ -46,6 +46,15 @@ public static class ToolSchema
     public static ToolParameter Boolean(string name, string description, bool required = true) =>
         new(name, new JsonObject { ["type"] = "boolean", ["description"] = description }, required);
 
+    /// <summary>Uma lista de textos (ex.: nomes de alvos).</summary>
+    public static ToolParameter StringList(string name, string description, bool required = true) =>
+        new(name, new JsonObject
+        {
+            ["type"] = "array",
+            ["items"] = new JsonObject { ["type"] = "string" },
+            ["description"] = description
+        }, required);
+
     /// <summary>Um ponto ou vetor [x, y, z].</summary>
     public static ToolParameter Vector(string name, string description, bool required = true) =>
         new(name, new JsonObject

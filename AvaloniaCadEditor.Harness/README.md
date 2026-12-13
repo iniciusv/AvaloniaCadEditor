@@ -40,7 +40,7 @@ Nos projetos do app só entram dois tipos de mudança, e cada uma vai em um comm
 |---|---|
 | `Agents/` | Laço de agente (`tool_calls` → executa → reenvia) e limites de passos e tempo |
 | `Roles/` | Papéis, configuração própria (`harness_settings.json`) e resolução de papel → `LlmOptions` |
-| `Tools/` | `ICadTool`, o contexto do turno (cópia de trabalho + `Revision`), o registro e as ferramentas em `Query/`, `Edit/` e `Verify/` |
+| `Tools/` | `ICadTool`, o contexto do turno (cópia de trabalho + `Revision`), o registro e as ferramentas em `Query/`, `Edit/`, `Verify/` e `Export/` (`export_stl`: grava STL em disco, fora da cópia de trabalho; só existe quando a composição passa um `StlExportSetup`) |
 | `Inspection/` | Avaliação da cópia de trabalho com cache, resolução de alvo, malha e referencial |
 | `Views/` | Base de projeção (vistas padrão e Iso), HLR em CPU e texto da vista |
 | `Protocol/` | Fallback ```` ```tool ```` para servidores sem tool calling e a detecção do suporte |

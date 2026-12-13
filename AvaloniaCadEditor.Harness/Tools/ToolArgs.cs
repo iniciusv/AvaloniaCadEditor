@@ -31,6 +31,22 @@ public readonly struct ToolArgs
     public string String(string name) =>
         OptionalString(name) is { Length: > 0 } s ? s : throw new ToolArgumentException($"falta o argumento '{name}'.");
 
+    /// <summary>
+    /// Uma lista de textos: aceita o array do schema e, de modelos que escrevem a chamada em texto, uma string
+    /// com os itens separados por vírgula. Ausente = lista vazia.
+    /// </summary>
+    public IReadOnlyList<string> StringList(string name)
+    {
+        if (!TryGet(name, out var v)) return Array.Empty<string>();
+        IEnumerable<string?> items = v.ValueKind switch
+        {
+            JsonValueKind.Array => v.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.String ? e.GetString() : e.GetRawText()),
+            JsonValueKind.String => (v.GetString() ?? string.Empty).Split(','),
+            _ => throw new ToolArgumentException($"'{name}' deveria ser uma lista de textos.")
+        };
+        return items.Select(i => i?.Trim()).Where(i => !string.IsNullOrEmpty(i)).Select(i => i!).ToList();
+    }
+
     public double? OptionalNumber(string name)
     {
         if (!TryGet(name, out var v)) return null;

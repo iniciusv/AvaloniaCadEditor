@@ -157,7 +157,8 @@ public sealed record SceneObjectExportReport(
 
 /// <summary>
 /// Lista e exporta para STL os objetos de uma cena, sem a janela: avalia o código, acha os objetos pelo nome,
-/// constrói a malha e grava. É o que está atrás dos comandos <c>list</c> e <c>export</c> da linha de comando.
+/// constrói a malha e grava. É o que está atrás dos comandos <c>list</c> e <c>export</c> da linha de comando e
+/// da ferramenta <c>export_stl</c> do harness (que já tem as features avaliadas: <see cref="ExportFeaturesAsync"/>).
 /// <para>
 /// Use um kernel por instância do serviço e uma resolução só: o cache de malha por definição de peça do kernel
 /// não separa resoluções.
@@ -165,13 +166,19 @@ public sealed record SceneObjectExportReport(
 /// </summary>
 public sealed class SceneObjectExportService
 {
-    private readonly ISceneEvaluator _evaluator;
+    private readonly ISceneEvaluator? _evaluator;
     private readonly IGeometryKernel _kernel;
     private readonly IStlService _stl;
 
     public SceneObjectExportService(ISceneEvaluator evaluator, IGeometryKernel kernel, IStlService stl)
+        : this(kernel, stl)
     {
         _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
+    }
+
+    /// <summary>Sem avaliador: só <see cref="ExportFeaturesAsync"/>, para quem já executou a cena.</summary>
+    public SceneObjectExportService(IGeometryKernel kernel, IStlService stl)
+    {
         _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
         _stl = stl ?? throw new ArgumentNullException(nameof(stl));
     }
@@ -228,6 +235,32 @@ public sealed class SceneObjectExportService
         if (errors.Count > 0)
             return new SceneObjectExportReport(project.Name, frame, Array.Empty<SceneObjectExportItem>(), Array.Empty<SceneObjectNameProblem>(), errors);
 
+        return await ExportObjectsAsync(project.Name, objects, names, outputFolder, frame, settings, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// O mesmo que <see cref="ExportAsync"/>, sobre as features de uma execução que já aconteceu (a cópia de
+    /// trabalho do harness, por exemplo).
+    /// </summary>
+    public Task<SceneObjectExportReport> ExportFeaturesAsync(
+        string sceneName,
+        IEnumerable<IFeature> features,
+        IReadOnlyList<string>? names,
+        string outputFolder,
+        SceneObjectFrame frame,
+        TessellationSettings settings,
+        CancellationToken cancellationToken = default) =>
+        ExportObjectsAsync(sceneName, SceneObjectCatalog.List(features), names, outputFolder, frame, settings, cancellationToken);
+
+    private async Task<SceneObjectExportReport> ExportObjectsAsync(
+        string sceneName,
+        IReadOnlyList<SceneObject> objects,
+        IReadOnlyList<string>? names,
+        string outputFolder,
+        SceneObjectFrame frame,
+        TessellationSettings settings,
+        CancellationToken cancellationToken)
+    {
         IReadOnlyList<SceneObject> chosen;
         IReadOnlyList<SceneObjectNameProblem> problems;
         if (names == null || names.Count == 0)
@@ -249,7 +282,7 @@ public sealed class SceneObjectExportService
             items.Add(await ExportOneAsync(obj, outputFolder, frame, settings, usedFileNames).ConfigureAwait(false));
         }
 
-        return new SceneObjectExportReport(project.Name, frame, items, problems, Array.Empty<ScriptDiagnostic>());
+        return new SceneObjectExportReport(sceneName, frame, items, problems, Array.Empty<ScriptDiagnostic>());
     }
 
     private async Task<SceneObjectExportItem> ExportOneAsync(
@@ -305,6 +338,9 @@ public sealed class SceneObjectExportService
     private async Task<(IReadOnlyList<SceneObject> Objects, IReadOnlyList<ScriptDiagnostic> Errors)> EvaluateAsync(
         SceneProject project, CancellationToken cancellationToken)
     {
+        if (_evaluator == null)
+            throw new InvalidOperationException("Serviço criado sem avaliador: use ExportFeaturesAsync.");
+
         var documents = project.ReadDocuments();
         var result = await _evaluator.EvaluateAsync(documents, cancellationToken).ConfigureAwait(false);
         if (result.Success)
