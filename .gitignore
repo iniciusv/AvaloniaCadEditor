@@ -363,3 +363,6 @@ MigrationBackup/
 FodyWeavers.xsd
 # Saída do avaliador de pré-prompts (AvaloniaCadEditor.PromptEval)
 eval-results/
+
+# Saída das tarefas de export do VS Code
+/stl/

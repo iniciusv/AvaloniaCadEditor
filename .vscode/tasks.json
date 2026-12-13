@@ -1,0 +1,93 @@
+{
+    // Ctrl+Shift+B compila a solução inteira. As outras tarefas: Ctrl+Shift+P → "Tasks: Run Task".
+    // Com o app aberto o build da UI falha com MSB3021/MSB3027 (DLL bloqueada): feche o app, ou use
+    // "build: só bibliotecas" para checar a compilação.
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "detail": "Compila a solução inteira (Debug)",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/AvaloniaCadEditor.slnx", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "build: só bibliotecas",
+            "detail": "Compila até o Infrastructure, sem copiar para a UI: funciona com o app aberto",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["build", "${workspaceFolder}/AvaloniaCadEditor.Infrastructure/AvaloniaCadEditor.Infrastructure.csproj", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+            "group": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test: app",
+            "detail": "Testes do app (AvaloniaCadEditor.Tests)",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["test", "${workspaceFolder}/AvaloniaCadEditor.Tests/AvaloniaCadEditor.Tests.csproj", "/property:GenerateFullPaths=true"],
+            "group": "test",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test: harness",
+            "detail": "Testes do Harness e travas de arquitetura",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["test", "${workspaceFolder}/AvaloniaCadEditor.Harness.Tests/AvaloniaCadEditor.Harness.Tests.csproj", "/property:GenerateFullPaths=true"],
+            "group": "test",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "test: tudo",
+            "detail": "Testes do app e do Harness, um depois do outro",
+            "dependsOrder": "sequence",
+            "dependsOn": ["test: app", "test: harness"],
+            "group": { "kind": "test", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "check: cena",
+            "detail": "Valida uma cena sem abrir a janela (check --geometry)",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["run", "--no-build", "--project", "${workspaceFolder}/AvaloniaCadEditor.UI/AvaloniaCadEditor.UI.csproj", "--", "check", "${workspaceFolder}/${input:cena}", "--geometry"],
+            "dependsOn": "build",
+            "problemMatcher": "$msCompile"
+        },
+        {
+            "label": "list: objetos da cena",
+            "detail": "Lista os objetos exportáveis com o tamanho (list --medir)",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["run", "--no-build", "--project", "${workspaceFolder}/AvaloniaCadEditor.UI/AvaloniaCadEditor.UI.csproj", "--", "list", "${workspaceFolder}/${input:cena}", "--medir"],
+            "dependsOn": "build",
+            "problemMatcher": []
+        },
+        {
+            "label": "export: objeto para STL",
+            "detail": "Exporta um objeto pelo nome para stl/ (export --fino)",
+            "type": "process",
+            "command": "dotnet",
+            "args": ["run", "--no-build", "--project", "${workspaceFolder}/AvaloniaCadEditor.UI/AvaloniaCadEditor.UI.csproj", "--", "export", "${workspaceFolder}/${input:cena}", "--nome", "${input:objeto}", "-o", "${workspaceFolder}/stl", "--fino"],
+            "dependsOn": "build",
+            "problemMatcher": []
+        }
+    ],
+    "inputs": [
+        {
+            "id": "cena",
+            "type": "pickString",
+            "description": "Pasta da cena",
+            "options": ["Teste2", "AiCore"],
+            "default": "Teste2"
+        },
+        {
+            "id": "objeto",
+            "type": "promptString",
+            "description": "Nome do objeto (veja com a tarefa 'list: objetos da cena')"
+        }
+    ]
+}

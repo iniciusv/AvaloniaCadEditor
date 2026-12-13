@@ -1,0 +1,66 @@
+{
+    // F5 compila e abre o editor no depurador. Precisa da extensão C# (ms-dotnettools.csharp,
+    // que vem com o C# Dev Kit). As outras configurações rodam os comandos sem janela com depuração.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Avalonia CAD Editor",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/AvaloniaCadEditor.UI/bin/Debug/net10.0/AvaloniaCadEditor.UI.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}",
+            "console": "internalConsole",
+            "stopAtEntry": false,
+            "justMyCode": true
+        },
+        {
+            "name": "check (cena, sem janela)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/AvaloniaCadEditor.UI/bin/Debug/net10.0/AvaloniaCadEditor.UI.dll",
+            "args": ["check", "${workspaceFolder}/${input:cena}", "--geometry"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        },
+        {
+            "name": "list (objetos da cena, sem janela)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/AvaloniaCadEditor.UI/bin/Debug/net10.0/AvaloniaCadEditor.UI.dll",
+            "args": ["list", "${workspaceFolder}/${input:cena}", "--medir"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        },
+        {
+            "name": "export (objeto para STL, sem janela)",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build",
+            "program": "${workspaceFolder}/AvaloniaCadEditor.UI/bin/Debug/net10.0/AvaloniaCadEditor.UI.dll",
+            "args": ["export", "${workspaceFolder}/${input:cena}", "--nome", "${input:objeto}", "-o", "${workspaceFolder}/stl", "--fino"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "stopAtEntry": false
+        }
+    ],
+    "inputs": [
+        {
+            "id": "cena",
+            "type": "pickString",
+            "description": "Pasta da cena",
+            "options": ["Teste2", "AiCore"],
+            "default": "Teste2"
+        },
+        {
+            "id": "objeto",
+            "type": "promptString",
+            "description": "Nome do objeto (veja com 'list')"
+        }
+    ]
+}
