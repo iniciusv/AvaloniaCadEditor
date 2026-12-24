@@ -364,6 +364,6 @@ FodyWeavers.xsd
 # Saída do avaliador de pré-prompts (AvaloniaCadEditor.PromptEval)
 eval-results/
 
-# Saída antiga das tarefas de export (hoje em /mnt/hd4tb/Impressao3D)
+# Saída antiga das tarefas de export (hoje em "/mnt/hd4tb/GoogleDrive/Impressão 3D/STL")
 /stl/
 /gcode/

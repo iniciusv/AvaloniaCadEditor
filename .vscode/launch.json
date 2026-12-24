@@ -43,7 +43,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             "program": "${workspaceFolder}/AvaloniaCadEditor.UI/bin/Debug/net10.0/AvaloniaCadEditor.UI.dll",
-            "args": ["export", "${workspaceFolder}/${input:cena}", "--nome", "${input:objeto}", "-o", "/mnt/hd4tb/Impressao3D/stl", "--fino"],
+            "args": ["export", "${workspaceFolder}/${input:cena}", "--nome", "${input:objeto}", "-o", "/mnt/hd4tb/GoogleDrive/Impressão 3D/STL", "--fino"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "stopAtEntry": false

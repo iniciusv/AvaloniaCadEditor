@@ -68,10 +68,10 @@
         },
         {
             "label": "export: objeto para STL",
-            "detail": "Exporta um objeto pelo nome para /mnt/hd4tb/Impressao3D/stl (export --fino)",
+            "detail": "Exporta um objeto pelo nome para /mnt/hd4tb/GoogleDrive/Impressão 3D/STL (export --fino)",
             "type": "process",
             "command": "dotnet",
-            "args": ["run", "--no-build", "--project", "${workspaceFolder}/AvaloniaCadEditor.UI/AvaloniaCadEditor.UI.csproj", "--", "export", "${workspaceFolder}/${input:cena}", "--nome", "${input:objeto}", "-o", "/mnt/hd4tb/Impressao3D/stl", "--fino"],
+            "args": ["run", "--no-build", "--project", "${workspaceFolder}/AvaloniaCadEditor.UI/AvaloniaCadEditor.UI.csproj", "--", "export", "${workspaceFolder}/${input:cena}", "--nome", "${input:objeto}", "-o", "/mnt/hd4tb/GoogleDrive/Impressão 3D/STL", "--fino"],
             "dependsOn": "build",
             "problemMatcher": []
         }
