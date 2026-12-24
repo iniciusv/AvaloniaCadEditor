@@ -335,24 +335,12 @@ public sealed class SceneObjectExportService
         return _kernel.BuildFeatureMesh(feature, settings);
     }
 
-    private async Task<(IReadOnlyList<SceneObject> Objects, IReadOnlyList<ScriptDiagnostic> Errors)> EvaluateAsync(
+    private Task<(IReadOnlyList<SceneObject> Objects, IReadOnlyList<ScriptDiagnostic> Errors)> EvaluateAsync(
         SceneProject project, CancellationToken cancellationToken)
     {
         if (_evaluator == null)
             throw new InvalidOperationException("Serviço criado sem avaliador: use ExportFeaturesAsync.");
-
-        var documents = project.ReadDocuments();
-        var result = await _evaluator.EvaluateAsync(documents, cancellationToken).ConfigureAwait(false);
-        if (result.Success)
-            return (SceneObjectCatalog.List(result.Features), Array.Empty<ScriptDiagnostic>());
-
-        var errors = result.Diagnostics.Where(d => d.Severity == ScriptDiagnosticSeverity.Error).ToList();
-        if (errors.Count == 0)
-        {
-            errors.Add(new ScriptDiagnostic(string.Empty, 0, 0, ScriptDiagnosticSeverity.Error, "CAD0000",
-                result.ErrorMessage ?? "Falha desconhecida ao avaliar a cena."));
-        }
-        return (Array.Empty<SceneObject>(), errors);
+        return SceneObjectCatalog.EvaluateAsync(_evaluator, project, cancellationToken);
     }
 
     /// <summary><c>nome.stl</c> sem caracteres inválidos; repetido ganha <c>_2</c>, <c>_3</c>…</summary>

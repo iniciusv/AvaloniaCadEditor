@@ -57,6 +57,7 @@ a IA ou em `~/.claude/plans/`, onde se perdem.
 | 2026-11-11 | [Biblioteca de peças: aba na coluna direita com as peças de uso recorrente, fora de qualquer cena](planos/2026-11-11-biblioteca-de-pecas.md) | Feito: catálogo, aba, inserir e miniaturas; enviar, atualizar e citar no chat; vazios (furar a peça aberta); a IA busca e importa pelo harness |
 | 2026-11-21 | [Cena virtual: a cena do app sem pasta, só na memória (substitui o modo de arquivo único)](planos/2026-11-21-cena-virtual.md) | Implementado, falta verificar no app |
 | 2026-12-08 | [Listar e exportar objetos da cena para STL pela linha de comando (para fatiar)](planos/2026-12-08-exportar-stl-pela-linha-de-comando.md) | Em andamento |
+| 2026-12-21 | [Exportar a cena como montagem para o SolidCraft (STEP por peça + script)](planos/2026-12-21-exportar-montagem-solidcraft.md) | Implementado (v1) |
 
 ### Histórico (planos do modo de planejamento do Claude Code)
 

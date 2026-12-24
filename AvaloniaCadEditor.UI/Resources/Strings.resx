@@ -27,6 +27,8 @@
   <data name="ExportStlTooltip" xml:space="preserve"><value>Exports the selected solid(s); if none are selected, exports the whole scene</value></data>
   <data name="ExportSketchUp" xml:space="preserve"><value>Export SketchUp (.dae)</value></data>
   <data name="ExportSketchUpTooltip" xml:space="preserve"><value>COLLADA for SketchUp: each part becomes a component inside a group per part type, each loose solid a group. Exports the selection, or the whole scene. In SketchUp, import with "Merge coplanar faces" checked</value></data>
+  <data name="ExportSolidCraft" xml:space="preserve"><value>Export SolidCraft (assembly)</value></data>
+  <data name="ExportSolidCraftTooltip" xml:space="preserve"><value>Pick a folder: each part type becomes an exact STEP (pecas/) and one SolidCraft component, each instance an occurrence at its place. With solidcraft-cli installed, also writes the assembled .sc (an existing .sc is kept: use Update Links in SolidCraft). Exports every visible object</value></data>
   <data name="DeduceSolid" xml:space="preserve"><value>✨ Deduce Solid</value></data>
   <data name="DeduceSolidTooltip" xml:space="preserve"><value>Deduces CSG geometry from the selected STL mesh</value></data>
   <data name="ExtrudeTool" xml:space="preserve"><value>Extrude (P)</value></data>

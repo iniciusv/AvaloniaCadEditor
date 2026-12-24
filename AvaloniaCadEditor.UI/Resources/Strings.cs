@@ -34,6 +34,8 @@ public static class Strings
     public static string ExportStlTooltip => ResourceManager.GetString("ExportStlTooltip") ?? "Exports the selected solid(s); if none are selected, exports the whole scene";
     public static string ExportSketchUp => ResourceManager.GetString("ExportSketchUp") ?? "Export SketchUp (.dae)";
     public static string ExportSketchUpTooltip => ResourceManager.GetString("ExportSketchUpTooltip") ?? "COLLADA for SketchUp: each part becomes a component inside a group per part type, each loose solid a group";
+    public static string ExportSolidCraft => ResourceManager.GetString("ExportSolidCraft") ?? "Export SolidCraft (assembly)";
+    public static string ExportSolidCraftTooltip => ResourceManager.GetString("ExportSolidCraftTooltip") ?? "Exact STEP per part plus the assembly script for SolidCraft";
     public static string DeduceSolid => ResourceManager.GetString("DeduceSolid") ?? "✨ Deduce Solid";
     public static string DeduceSolidTooltip => ResourceManager.GetString("DeduceSolidTooltip") ?? "Deduces CSG geometry from the selected STL mesh";
     public static string ExtrudeTool => ResourceManager.GetString("ExtrudeTool") ?? "Extrude (P)";

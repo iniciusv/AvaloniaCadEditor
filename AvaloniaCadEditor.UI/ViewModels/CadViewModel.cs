@@ -1044,6 +1044,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 	public ICommand ImportStlCommand { get; }
 	public ICommand ExportStlCommand { get; }
 	public ICommand ExportSketchUpCommand { get; }
+	public ICommand ExportSolidCraftCommand { get; }
 
 	public OsnapSettings OsnapSettings => _osnapService.Settings;
 
@@ -1123,6 +1124,8 @@ public partial class CadViewModel : INotifyPropertyChanged
 	private readonly IShapeReconstructionService _reconstructionService;
 	private readonly ISketchProjectionService _projections;
 	private readonly AvaloniaCadEditor.Application.Export.SceneExportService? _sceneExport;
+	// Um serviço (e um kernel) novo por exportação: o kernel da UI não é thread-safe e o STEP sai em segundo plano.
+	private readonly Func<AvaloniaCadEditor.Application.Export.SolidCraftExportService>? _solidCraftExport;
 
 	public CadViewModel(
 		IGeometryEngine geometryEngine,
@@ -1139,7 +1142,8 @@ public partial class CadViewModel : INotifyPropertyChanged
 		IShapeReconstructionService? reconstructionService = null,
 		IPlanarTopologyService? planarTopologyService = null,
 		ISketchProjectionService? projectionService = null,
-		ISceneFileWriter? sceneFileWriter = null)
+		ISceneFileWriter? sceneFileWriter = null,
+		Func<AvaloniaCadEditor.Application.Export.SolidCraftExportService>? solidCraftExport = null)
 	{
 		_geometryEngine = geometryEngine;
 		_osnapService = osnapService;
@@ -1158,6 +1162,7 @@ public partial class CadViewModel : INotifyPropertyChanged
 		_projections = projectionService ?? new SketchProjectionService(MeshManager, new AvaloniaCadEditor.Infrastructure.Geometry.ClipperPolygonUnion());
 		// Sem default: quem não injeta o escritor (os testes) fica sem o export, em vez de puxar o Infrastructure.
 		_sceneExport = sceneFileWriter != null ? new AvaloniaCadEditor.Application.Export.SceneExportService(MeshManager, sceneFileWriter) : null;
+		_solidCraftExport = solidCraftExport;
 
 		ModelTree = new ModelTreeViewModel(_selectionService);
 		ModelTree.WorkPlaneDoubleClicked += (wpf) =>
@@ -1351,6 +1356,28 @@ public partial class CadViewModel : INotifyPropertyChanged
 			catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
 			{
 				StatusText = $"✗ Exportar: não foi possível gravar o arquivo ({ex.Message}).";
+			}
+		}, ReportCommandFailure);
+
+		ExportSolidCraftCommand = new RelayCommand(async () =>
+		{
+			if (_solidCraftExport == null) return;
+
+			var folder = await _filePickerService.OpenFolderAsync("Export to SolidCraft: folder for the assembly");
+			if (string.IsNullOrEmpty(folder)) return;
+
+			string sceneName = ScriptEditor?.Project.Name ?? "cena";
+			var features = Sketch.Features.ToList();
+			var settings = _settingsProvider.GetSettings();
+			StatusText = "Exportando para o SolidCraft…";
+			try
+			{
+				var report = await System.Threading.Tasks.Task.Run(() => _solidCraftExport().ExportFeaturesAsync(sceneName, features, folder, settings));
+				StatusText = report.StatusLine();
+			}
+			catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+			{
+				StatusText = $"✗ Exportar: não foi possível gravar em {folder} ({ex.Message}).";
 			}
 		}, ReportCommandFailure);
 

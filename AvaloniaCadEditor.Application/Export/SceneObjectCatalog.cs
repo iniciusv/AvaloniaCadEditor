@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using AvaloniaCadEditor.Domain.Features;
 using AvaloniaCadEditor.Domain.Scripting;
+using System.Threading;
+using System.Threading.Tasks;
+using AvaloniaCadEditor.Application.Interfaces;
+using AvaloniaCadEditor.Application.Scenes;
 
 namespace AvaloniaCadEditor.Application.Export;
 
@@ -107,5 +111,26 @@ public static class SceneObjectCatalog
         }
 
         return (found, problems);
+    }
+
+    /// <summary>
+    /// Avalia o código da cena e lista os objetos; com erro de compilação ou de execução, nenhum objeto e os
+    /// erros (ao menos um). É o começo de todo export sem a janela.
+    /// </summary>
+    internal static async Task<(IReadOnlyList<SceneObject> Objects, IReadOnlyList<ScriptDiagnostic> Errors)> EvaluateAsync(
+        ISceneEvaluator evaluator, SceneProject project, CancellationToken cancellationToken)
+    {
+        var documents = project.ReadDocuments();
+        var result = await evaluator.EvaluateAsync(documents, cancellationToken).ConfigureAwait(false);
+        if (result.Success)
+            return (List(result.Features), Array.Empty<ScriptDiagnostic>());
+
+        var errors = result.Diagnostics.Where(d => d.Severity == ScriptDiagnosticSeverity.Error).ToList();
+        if (errors.Count == 0)
+        {
+            errors.Add(new ScriptDiagnostic(string.Empty, 0, 0, ScriptDiagnosticSeverity.Error, "CAD0000",
+                result.ErrorMessage ?? "Falha desconhecida ao avaliar a cena."));
+        }
+        return (Array.Empty<SceneObject>(), errors);
     }
 }

@@ -57,6 +57,15 @@ public interface IGeometryKernel
     /// </summary>
     IReadOnlyDictionary<System.Guid, string> BuildProblems => NoProblems;
 
+    /// <summary>
+    /// Grava o sólido exato (B-rep, não a malha) da feature num arquivo STEP, nas coordenadas em que ela é
+    /// construída: a <see cref="PartInstance.Definition"/> sai no referencial da peça, a instância no mundo.
+    /// Devolve <c>false</c> quando a feature não dá sólido (plano de trabalho, construção que falhou: o motivo
+    /// fica em <see cref="BuildProblems"/>). Padrão: o kernel não sabe gravar STEP.
+    /// </summary>
+    bool ExportStep(IFeature feature, string path, TessellationSettings? settings = null) =>
+        throw new System.NotSupportedException("Este kernel não grava STEP.");
+
     private static readonly IReadOnlyDictionary<System.Guid, string> NoProblems =
         new Dictionary<System.Guid, string>();
 }

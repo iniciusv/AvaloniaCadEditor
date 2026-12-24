@@ -218,6 +218,19 @@ public class OpenCascadeGeometryKernel : IGeometryKernel
         }
     }
 
+    /// <inheritdoc />
+    public bool ExportStep(IFeature feature, string path, TessellationSettings? settings = null)
+    {
+        // O mesmo sólido que a malha tessela (e o mesmo cache): o STEP não pode divergir do que a tela mostra.
+        var shape = BuildShape(feature, settings ?? new TessellationSettings());
+        if (shape == null || shape.IsNull) return false;
+        return NativeStdout.Silenced(() =>
+        {
+            shape.ExportStep(path);
+            return true;
+        });
+    }
+
     public TriangleMesh BuildSolidMesh(IEnumerable<IFeature> features, TessellationSettings? settings = null)
     {
         settings ??= new TessellationSettings();

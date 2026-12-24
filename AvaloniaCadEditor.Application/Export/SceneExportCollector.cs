@@ -165,7 +165,7 @@ public sealed class SceneExportCollector
     }
 
     /// <summary>Aceita #RRGGBB e #AARRGGBB, como a viewport; o alfa é descartado.</summary>
-    private static (string Hex, byte R, byte G, byte B)? ParseColor(string? color)
+    internal static (string Hex, byte R, byte G, byte B)? ParseColor(string? color)
     {
         if (string.IsNullOrWhiteSpace(color) || color[0] != '#' || (color.Length != 7 && color.Length != 9)) return null;
         var rgb = color.Substring(color.Length - 6);
@@ -177,7 +177,7 @@ public sealed class SceneExportCollector
     }
 
     /// <summary>Nomes únicos: o segundo "x" vira "x_2", o terceiro "x_3".</summary>
-    private sealed class UniqueNames
+    internal sealed class UniqueNames
     {
         private readonly HashSet<string> _used = new(StringComparer.Ordinal);
         private int _unnamed;

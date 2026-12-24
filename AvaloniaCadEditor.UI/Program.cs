@@ -32,6 +32,13 @@ sealed class Program
             return;
         }
 
+        // `export-solidcraft <pasta> -o saida`: a cena como montagem do SolidCraft (STEP por peça + script + .sc).
+        if (AvaloniaCadEditor.UI.Cli.ExportSolidCraftCommand.IsInvocation(args))
+        {
+            Environment.ExitCode = AvaloniaCadEditor.UI.Cli.ExportSolidCraftCommand.Run(args);
+            return;
+        }
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
