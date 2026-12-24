@@ -296,7 +296,7 @@ public class CadScriptEditabilityLintTests
     [Fact]
     public void CenaAiCore_NaoGanhaNovosSolidosNaoRastreaveis()
     {
-        string[] known = { "BlocoConexaoMotor2020.cs", "MotorNema17.cs", "SuporteHotendV6.cs", "TrilhoMgn15.cs", "TrilhoMgn9.cs" };
+        string[] known = { "BlocoConexaoMotor2020.cs", "MotorNema17.cs", "TrilhoMgn15.cs", "TrilhoMgn9.cs" };
 
         var withErrors = Directory.GetFiles(Path.Combine(AiCoreFolder(), "Pecas"), "*.cs", SearchOption.AllDirectories)
             .Append(Path.Combine(AiCoreFolder(), "Cena.cs"))

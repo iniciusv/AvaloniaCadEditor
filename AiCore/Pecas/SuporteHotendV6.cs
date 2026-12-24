@@ -1,13 +1,20 @@
-using System;
-using System.Collections.Generic;
-
 /// <summary>
-/// Suporte frontal impresso para fixação do Hotend V6 ao BlocoFixacaoMgn9 do carrinho MGN9C.
-/// Encaixa na face frontal do bloco de fixação (Y = 0 na coordenada local) e se conecta a ele
-/// através dos mesmos 3 furos M3 (espaçamento X = 0 e X = ±DistanciaFurosLateraisX).
-/// Na parte frontal, abraça/aloja o colar cilíndrico superior de fixação do Hotend V6 (Ø16 mm x 10 mm altura)
-/// localizado a uma distância configurável (padrão 15 mm à frente da face de contato, alinhado com o bico em Y = -25 na cena).
-/// Possui chanfro (Bevel) configurável em todas as arestas do sólido original.
+/// Suporte frontal impresso do Hotend V6, preso à <see cref="ConexaoBlocoSuporteHotend"/> por rabo de andorinha.
+/// A face de trás da parede (Y = 0 na coordenada local) encosta na conexão; o suporte cresce para −Y, e só as
+/// garras do rabo passam para +Y.
+/// - Na frente, aloja o colar cilíndrico superior do Hotend V6 (Ø16 × 10) a DistanciaYHotend da face de trás.
+/// - Conexão rápida: a conexão inteira é o macho do rabo de andorinha e este suporte é a fêmea. Uma parede
+///   (Largura × EspessuraParede, a largura toda do corpo) sobe da traseira do corpo até AlturaParede, abaixo das cabeças dos
+///   parafusos do bloco; atrás dela, de y = 0 a ProfundidadeRabo, um bloco de garras também da largura toda, com o rasgo_rabo: o
+///   trapézio da conexão (LarguraRabo na face y = 0, laterais fechando AnguloRabo graus) mais FolgaRabo por
+///   lado, aberto embaixo e em cima. O suporte entra POR CIMA: desce pela conexão até as garras assentarem
+///   na aba de apoio dela, que fica logo abaixo de z = 0. Cada garra vai do rasgo até a lateral do corpo.
+///   furo_trava (x = 0, z = ZParafusoTrava) atravessa a parede, com a porca no meio da espessura dela e o
+///   canal aberto no topo: o M3 entra pela frente da parede, rosqueia nessa porca e segue para a conexão.
+/// - Furos verticais do motor (x = ±DistanciaFurosMotorX / 2, na linha do hotend), com porca embaixo.
+/// - Três furos M3 em Y na meia altura, passantes: furo_central (x = 0) e furo_frontal_esq/dir
+///   (x = ±DistanciaFuroFrontalX), cada um com a porca num canal da parede frontal, aberto em cima.
+/// Corpo e parede são chanfrados (bevel) antes dos furos; as bocas ficam vivas.
 /// </summary>
 public sealed record SuporteHotendV6(
     double Altura = 10,
@@ -16,249 +23,96 @@ public sealed record SuporteHotendV6(
     double DiametroColar = 16.2,
     double EspessuraParedeFrontal = 7.0,
     double DiametroFuroM3 = 3.2,
-    double DistanciaFurosLateraisX = 10.0,
     double DistanciaFurosMotorX = 43.0,
     double DiametroFuroMotor = 3.2,
     double DistanciaFuroFrontalX = 16.0,
-    double DiametroRebaixo = 6.5,
-    double ProfundidadeRebaixo = 10.0,
     double RaioChanfro = 1.0,
-    double EspessuraRasgo = 1.0,
-    double ProfundidadeRasgoX = 2.0,
     double LarguraPorca = 5.83,
     double EspessuraPorca = 3.0,
-    double AfastamentoPorcaFrontal = 3.0) : Part
+    double AfastamentoPorcaFrontal = 3.0,
+    double LarguraRabo = 35.5,          // largura da conexão na face do suporte (a larga do rabo), sem folga
+    double ProfundidadeRabo = 10.0,     // espessura da conexão
+    double AnguloRabo = 15.0,
+    double FolgaRabo = 0.2,             // por lado
+    double ZParafusoTrava = 15.0,
+    double EspessuraParede = 6.0,
+    double AlturaParede = 21.0) : Part
 {
+    public double ComprimentoTotal => DistanciaYHotend + DiametroColar / 2.0 + EspessuraParedeFrontal;
+
+    /// <summary>Largura da parede e do bloco de garras: a largura toda do corpo.</summary>
+    public double LarguraGarras => Largura;
+
     protected override IFeature Build()
     {
-        var comprimentoTotal = DistanciaYHotend + DiametroColar / 2.0 + EspessuraParedeFrontal;
-        var baseCorner = new Point3D(-Largura / 2.0, -comprimentoTotal, 0);
-        var corpoBase = new BoxFeature(baseCorner, Largura, comprimentoTotal, Altura) { Name = "corpo_base" };
-
-        var corpo = RaioChanfro > 0.001
-            ? new FilletFeature("corpo_chanfrado", corpoBase, RaioChanfro)
-            {
-                Mode = FilletMode.Bevel,
-                ApplyToAllEdges = true
-            }
-            : (IFeature)corpoBase;
-
-        var cortes = new List<IFeature>();
-
-        // 1. Alojamento cilíndrico para o colar de fixação do Hotend V6 (Ø16 mm)
-        var furoColar = new CylinderFeature(
-            globalBaseCenter: new Point3D(0, -DistanciaYHotend, -1),
-            globalDirection: Vector3D.UnitZ,
-            radius: DiametroColar / 2.0,
-            height: Altura + 2)
-        {
-            Name = "alojamento_colar_hotend",
-            IsTransientTool = true
-        };
-        cortes.Add(furoColar);
-
-        // 1b. Dois furos verticais (eixo Z) para prender o motor, na mesma linha X da extrusora,
-        //     com o furo da extrusora no centro (X = 0) e 43 mm entre eles (X = ±DistanciaFurosMotorX / 2).
-        if (DistanciaFurosMotorX > 0.001 && DiametroFuroMotor > 0.001)
-        {
-            foreach (var (nome, posX) in new[]
-            {
-                ("esq", -DistanciaFurosMotorX / 2.0),
-                ("dir", DistanciaFurosMotorX / 2.0)
-            })
-            {
-                var furoMotor = new CylinderFeature(
-                    globalBaseCenter: new Point3D(posX, -DistanciaYHotend, -1),
-                    globalDirection: Vector3D.UnitZ,
-                    radius: DiametroFuroMotor / 2.0,
-                    height: Altura + 2)
-                {
-                    Name = $"furo_motor_{nome}",
-                    IsTransientTool = true
-                };
-                cortes.Add(furoMotor);
-
-                // Alojamento hexagonal para porca M3 na base inferior (Z = 0) do furo, aberto para baixo.
-                if (LarguraPorca > 0.001 && EspessuraPorca > 0.001)
-                {
-                    cortes.Add(CriarAlojamentoPorcaInferior(
-                        nome: $"porca_motor_{nome}",
-                        x: posX,
-                        y: -DistanciaYHotend,
-                        larguraPorca: LarguraPorca,
-                        espessuraPorca: EspessuraPorca));
-                }
-            }
-        }
-
-        // 2. Três furos M3 alinhados com o BlocoFixacaoMgn9 (sentido Y, Z = Altura / 2)
+        var comprimentoTotal = ComprimentoTotal;
         var zCentro = Altura / 2.0;
-        var posicoesX = new[]
+
+        // Corpo e parede de trás com as garras, chanfrados separados e unidos. A parede e o bloco das garras são
+        // UMA caixa só (da frente da parede, y = −EspessuraParede, até o fim das garras, y = ProfundidadeRabo),
+        // chanfrada de uma vez: dois sólidos chanfrados à parte deixariam um sulco de chanfro na emenda. A caixa vai
+        // de z = 0, rente à base do corpo, e cobre a aresta de trás dele.
+        var corpo_base = new BoxFeature(new Point3D(-Largura / 2.0, -comprimentoTotal, 0), Largura, comprimentoTotal, Altura) { Name = "corpo_base" };
+        var corpo_chanfrado = new FilletFeature("corpo_chanfrado", corpo_base, RaioChanfro) { Mode = FilletMode.Bevel, ApplyToAllEdges = true };
+        var larguraGarras = LarguraGarras;
+        var parede_garras = new BoxFeature(new Point3D(-larguraGarras / 2.0, -EspessuraParede, 0), larguraGarras, EspessuraParede + ProfundidadeRabo, AlturaParede) { Name = "parede_garras" };
+        var parede_garras_chanfrada = new FilletFeature("parede_garras_chanfrada", parede_garras, RaioChanfro) { Mode = FilletMode.Bevel, ApplyToAllEdges = true };
+        var corpo = BooleanFeature.CreateUnion("corpo", corpo_chanfrado, parede_garras_chanfrada);
+
+        // Rasgo fêmea: o trapézio da conexão com FolgaRabo por lado, da face da parede (y = 0) até passar 1 mm
+        // do fim das garras, e 1 mm além da base e do topo (aberto nas duas pontas).
+        var tangenteRabo = System.Math.Tan(AnguloRabo * System.Math.PI / 180.0);
+        var meiaLarga = LarguraRabo / 2.0 + FolgaRabo;
+        var meiaEstreita = LarguraRabo / 2.0 - ProfundidadeRabo * tangenteRabo + FolgaRabo;
+        var perfil_rasgo = new[]
         {
-            ("central", 0.0, false),
-            ("lateral_esq", -DistanciaFurosLateraisX, true),
-            ("lateral_dir", DistanciaFurosLateraisX, true)
+            new Point3D(-meiaLarga, 0, 0),
+            new Point3D(meiaLarga, 0, 0),
+            new Point3D(meiaEstreita, ProfundidadeRabo, 0),
+            new Point3D(meiaEstreita, ProfundidadeRabo + 1, 0),
+            new Point3D(-meiaEstreita, ProfundidadeRabo + 1, 0),
+            new Point3D(-meiaEstreita, ProfundidadeRabo, 0)
         };
+        var plano_rasgo = new WorkPlane(origin: new Point3D(0, 0, -1), normal: Vector3D.UnitZ, xAxis: Vector3D.UnitX);
+        var rasgo_rabo = new PrismFeature(perfil_rasgo, AlturaParede + 2, plano_rasgo) { Name = "rasgo_rabo", IsTransientTool = true };
 
-        foreach (var (nome, posX, comRebaixo) in posicoesX)
-        {
-            // Furo passante M3
-            var furoM3 = new CylinderFeature(
-                globalBaseCenter: new Point3D(posX, -comprimentoTotal - 1, zCentro),
-                globalDirection: Vector3D.UnitY,
-                radius: DiametroFuroM3 / 2.0,
-                height: comprimentoTotal + 2)
-            {
-                Name = $"furo_m3_{nome}",
-                IsTransientTool = true
-            };
-            cortes.Add(furoM3);
+        // 1. Alojamento do colar do Hotend V6.
+        var alojamento_colar_hotend = new CylinderFeature(new Point3D(0, -DistanciaYHotend, -1), Vector3D.UnitZ, DiametroColar / 2.0, Altura + 2) { Name = "alojamento_colar_hotend", IsTransientTool = true };
 
-            // Rebaixo frontal para embutir a cabeça do parafuso M3 (apenas nos furos laterais acessíveis)
-            if (comRebaixo)
-            {
-                var rebaixo = new CylinderFeature(
-                    globalBaseCenter: new Point3D(posX, -comprimentoTotal - 1, zCentro),
-                    globalDirection: Vector3D.UnitY,
-                    radius: DiametroRebaixo / 2.0,
-                    height: ProfundidadeRebaixo + 1)
-                {
-                    Name = $"rebaixo_m3_{nome}",
-                    IsTransientTool = true
-                };
-                cortes.Add(rebaixo);
-            }
-        }
+        // 2. Furos verticais do motor, na linha X do hotend, com porca na base (aberta para baixo, vértice em Y).
+        var furo_motor_esq = new FuroPorca(new Point3D(-DistanciaFurosMotorX / 2.0, -DistanciaYHotend, -1), Vector3D.UnitZ, 0,
+            Insercao: InsercaoPorca.Axial, FolgaAntes: 0, FolgaDepois: Altura + 2 - (EspessuraPorca + 1), EspessuraAlojamento: EspessuraPorca + 1,
+            DiametroFuro: DiametroFuroMotor, LarguraPorca: LarguraPorca).Instance("furo_motor_esq");
+        var furo_motor_dir = new FuroPorca(new Point3D(DistanciaFurosMotorX / 2.0, -DistanciaYHotend, -1), Vector3D.UnitZ, 0,
+            Insercao: InsercaoPorca.Axial, FolgaAntes: 0, FolgaDepois: Altura + 2 - (EspessuraPorca + 1), EspessuraAlojamento: EspessuraPorca + 1,
+            DiametroFuro: DiametroFuroMotor, LarguraPorca: LarguraPorca).Instance("furo_motor_dir");
 
-        // 2b. Furo frontal horizontal (eixo Y) na parte da frente, à direita do furo M3 lateral direito.
-        if (DistanciaFuroFrontalX > 0.001)
-        {
-            var furoFrontal = new CylinderFeature(
-                globalBaseCenter: new Point3D(DistanciaFuroFrontalX, -comprimentoTotal - 1, zCentro),
-                globalDirection: Vector3D.UnitY,
-                radius: DiametroFuroM3 / 2.0,
-                height: comprimentoTotal + 2)
-            {
-                Name = "furo_frontal_dir",
-                IsTransientTool = true
-            };
-            cortes.Add(furoFrontal);
-        }
+        // 3. Furo central em Y, passante, com a porca na parede frontal (AfastamentoPorcaFrontal da face) e canal até o topo.
+        var furo_central = new FuroPorca(new Point3D(0, -comprimentoTotal - 1, zCentro), Vector3D.UnitY, 1 + AfastamentoPorcaFrontal,
+            Insercao: InsercaoPorca.Lateral, EixoHexagono: Vector3D.UnitZ, ComprimentoCanal: Altura - zCentro + 1,
+            FolgaAntes: 1 + AfastamentoPorcaFrontal, FolgaDepois: comprimentoTotal + 2 - (1 + AfastamentoPorcaFrontal) - EspessuraPorca,
+            EspessuraAlojamento: EspessuraPorca, DiametroFuro: DiametroFuroM3, LarguraPorca: LarguraPorca).Instance("furo_central");
 
-        // 3. Rasgo lateral vertical (eixo Z) que vai da face externa direita (+X) até o vazio do hotend
-        if (EspessuraRasgo > 0.001)
-        {
-            // Rasgo partindo do raio do colar (X = DiametroColar / 2) até ultrapassar a lateral externa direita (X = Largura / 2)
-            var xMinRasgo = DiametroColar / 2.0 - 0.5 -3; // penetra ligeiramente no vazio para garantir união limpa
-            var xMaxRasgo = Largura / 2.0 + 1.0 +3;
-            var yMinRasgo = (-DistanciaYHotend - EspessuraRasgo / 2.0)+5;
-            var zMinRasgo = -1.0;
+        // 4. Furos frontais em Y, simétricos, iguais ao central: porca na parede frontal com canal até o topo.
+        var furo_frontal_dir = new FuroPorca(new Point3D(DistanciaFuroFrontalX, -comprimentoTotal - 1, zCentro), Vector3D.UnitY, 1 + AfastamentoPorcaFrontal,
+            Insercao: InsercaoPorca.Lateral, EixoHexagono: Vector3D.UnitZ, ComprimentoCanal: Altura - zCentro + 1,
+            FolgaAntes: 1 + AfastamentoPorcaFrontal, FolgaDepois: comprimentoTotal + 2 - (1 + AfastamentoPorcaFrontal) - EspessuraPorca,
+            EspessuraAlojamento: EspessuraPorca, DiametroFuro: DiametroFuroM3, LarguraPorca: LarguraPorca).Instance("furo_frontal_dir");
+        var furo_frontal_esq = new FuroPorca(new Point3D(-DistanciaFuroFrontalX, -comprimentoTotal - 1, zCentro), Vector3D.UnitY, 1 + AfastamentoPorcaFrontal,
+            Insercao: InsercaoPorca.Lateral, EixoHexagono: Vector3D.UnitZ, ComprimentoCanal: Altura - zCentro + 1,
+            FolgaAntes: 1 + AfastamentoPorcaFrontal, FolgaDepois: comprimentoTotal + 2 - (1 + AfastamentoPorcaFrontal) - EspessuraPorca,
+            EspessuraAlojamento: EspessuraPorca, DiametroFuro: DiametroFuroM3, LarguraPorca: LarguraPorca).Instance("furo_frontal_esq");
 
-            var rasgoLateral = new BoxFeature(
-                baseCorner: new Point3D(xMinRasgo, yMinRasgo, zMinRasgo),
-                width: xMaxRasgo - xMinRasgo,
-                length: EspessuraRasgo,
-                height: Altura + 2.0)
-            {
-                Name = "rasgo_lateral",
-                IsTransientTool = true
-            };
-            cortes.Add(rasgoLateral);
-        }
+        // 5. Trava: furo M3 em Y, da frente da parede (1 mm fora) até 2 mm dentro do rasgo, com a porca no meio
+        //    da espessura da parede e o canal aberto no topo dela.
+        var paredeAntesPorcaTrava = (EspessuraParede - EspessuraPorca) / 2.0;
+        var furo_trava = new FuroPorca(new Point3D(0, -EspessuraParede - 1, ZParafusoTrava), Vector3D.UnitY, 1 + paredeAntesPorcaTrava,
+            Insercao: InsercaoPorca.Lateral, EixoHexagono: Vector3D.UnitZ, ComprimentoCanal: AlturaParede - ZParafusoTrava + 1,
+            FolgaAntes: 1 + paredeAntesPorcaTrava, FolgaDepois: paredeAntesPorcaTrava + 2,
+            EspessuraAlojamento: EspessuraPorca, DiametroFuro: DiametroFuroM3, LarguraPorca: LarguraPorca).Instance("furo_trava");
 
-        // 4. Alojamento para porca M3 no furo central (X = 0), na parede frontal afastado 3 mm dela, com saída vertical (+Z)
-        if (LarguraPorca > 0.001 && EspessuraPorca > 0.001)
-        {
-            var yPorca = -comprimentoTotal + AfastamentoPorcaFrontal + EspessuraPorca / 2.0;
-            cortes.Add(CriarAlojamentoPorca(
-                nome: "alojamento_porca_central",
-                x: 0.0,
-                yPorca: yPorca,
-                zCentro: zCentro,
-                alturaBloco: Altura,
-                larguraPorca: LarguraPorca,
-                espessuraPorca: EspessuraPorca));
-        }
-
-        return BooleanFeature.CreateDifference("suporte_hotend_v6", corpo, cortes.ToArray());
-    }
-
-    private static IFeature CriarAlojamentoPorca(
-        string nome,
-        double x,
-        double yPorca,
-        double zCentro,
-        double alturaBloco,
-        double larguraPorca,
-        double espessuraPorca)
-    {
-        var s = larguraPorca;
-        var r = (s / 2.0) / (Math.Sqrt(3.0) / 2.0); // raio até os vértices
-        var hTopo = alturaBloco - zCentro + 1.0;     // extrapola o topo para corte limpo
-
-        var verticesAlojamento = new[]
-        {
-            new Point3D(0, -r, 0),
-            new Point3D(s / 2.0, -r / 2.0, 0),
-            new Point3D(s / 2.0, r / 2.0, 0),
-            new Point3D(s / 2.0, hTopo, 0),
-            new Point3D(-s / 2.0, hTopo, 0),
-            new Point3D(-s / 2.0, r / 2.0, 0),
-            new Point3D(-s / 2.0, -r / 2.0, 0)
-        };
-
-        var yInicio = yPorca - espessuraPorca / 2.0;
-        var planoAlojamento = new WorkPlane(
-            origin: new Point3D(x, yInicio, zCentro),
-            normal: Vector3D.UnitY,
-            xAxis: new Vector3D(-1, 0, 0));
-
-        return new PrismFeature(
-            verticesAlojamento,
-            height: espessuraPorca,
-            plane: planoAlojamento,
-            name: nome)
-        {
-            IsTransientTool = true
-        };
-    }
-
-    /// <summary>
-    /// Alojamento hexagonal para porca M3 na base inferior (Z = 0) de um furo vertical (eixo Z),
-    /// aberto para baixo e centrado no eixo do furo.
-    /// </summary>
-    private static IFeature CriarAlojamentoPorcaInferior(
-        string nome,
-        double x,
-        double y,
-        double larguraPorca,
-        double espessuraPorca)
-    {
-        var s = larguraPorca;
-        var r = (s / 2.0) / (Math.Sqrt(3.0) / 2.0); // raio até os vértices
-
-        var verticesAlojamento = new[]
-        {
-            new Point3D(0, -r, 0),
-            new Point3D(s / 2.0, -r / 2.0, 0),
-            new Point3D(s / 2.0, r / 2.0, 0),
-            new Point3D(0, r, 0),
-            new Point3D(-s / 2.0, r / 2.0, 0),
-            new Point3D(-s / 2.0, -r / 2.0, 0)
-        };
-
-        var planoAlojamento = new WorkPlane(
-            origin: new Point3D(x, y, -1),
-            normal: Vector3D.UnitZ,
-            xAxis: Vector3D.UnitX);
-
-        return new PrismFeature(
-            verticesAlojamento,
-            height: espessuraPorca + 1,
-            plane: planoAlojamento,
-            name: nome)
-        {
-            IsTransientTool = true
-        };
+        return BooleanFeature.CreateDifference("suporte_hotend_v6", corpo,
+            alojamento_colar_hotend, furo_motor_esq, furo_motor_dir, furo_central, furo_frontal_esq, furo_frontal_dir,
+            rasgo_rabo, furo_trava);
     }
 }

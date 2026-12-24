@@ -2,9 +2,11 @@ var trilhoYPeca = new TrilhoMgn15(Comprimento: 350);
 var carrinhoYPeca = new CarrinhoMgn15H();
 var trilhoXPeca = new TrilhoMgn9(Comprimento: 250);
 var carrinhoXPeca = new CarrinhoMgn9C();
-var hotendPeca = new HotendV6();
+// Hotend com bloco Volcano: 80 mm do bico ao topo do colar (o Volcano é mais alto que o bloco do V6). O colar
+// continua o do V6 (Ø16 × 10), que o suporte aloja; o bloco (20) e o bico (6) são os do Volcano e o
+// dissipador fecha os 80 mm.
+var hotendPeca = new HotendV6(AlturaBico: 6, AlturaBloco: 20, AlturaHeatsink: 39.2);
 var blocoFixacaoPeca = new BlocoFixacaoMgn9(Altura: 10);
-var suporteHotendPeca = new SuporteHotendV6(Largura: 50, DistanciaYHotend: 23.0 - blocoFixacaoPeca.Comprimento / 2);
 var motorNema17Peca = new MotorNema17();
 var suporteMotorNema17Peca = new SuporteMotorNema17(Espessura: 10);
 var blocoConexaoMotorPeca = new BlocoConexaoMotor2020();
@@ -17,9 +19,9 @@ var placaSuporteCarrinhoYPeca = new PlacaSuporteCarrinhoY();
 // cadeia do eixo Z mudar de forma (lá embaixo), esta soma precisa acompanhar, ou o chão sai do zero.
 // posicaoGantryZ é a altura do gantry medida do meio do curso (negativo = para baixo): move tudo o que
 // os carrinhos Z levam e deixa parada a estrutura fixa (trilhos e perfis Z, base, motor, acoplamento,
-// fuso e mesa), que é ancorada no meio do curso. O curso do trilho é ±119,3; −134 põe o bico no topo
-// da mesa (194 → 60) com o adaptador de Desnivel 20, além do fim do trilho em 14,7 mm. Nessa altura a
-// chapa do suporte_fuso_z também desce abaixo do topo do acoplamento do motor Z (ver suporte_fuso_z).
+// fuso e mesa), que é ancorada no meio do curso. O curso do trilho é ±119,3; −109,3 põe o bico no topo
+// da mesa (z = 60) com o adaptador de Desnivel 20 e o hotend Volcano de 80 mm, 10 mm antes do fim do
+// trilho. Se a altura do hotend mudar, este valor (e posicaoGantryZBicoNaMesa) muda junto, na mesma medida.
 var extrusaoSobTrilhoYPeca = new Extrusao2020(Comprimento: 400);
 var carrinhoZPeca = new CarrinhoHgh15();
 var extrusaoTrilhoZPeca = new Extrusao2020(Comprimento: 400);
@@ -31,7 +33,7 @@ var espacadorTuboTravessaPeca = new EspacadorTuboTravessa(Largura: extrusaoSobTr
 var suporteUCarrinhoZPeca = new SuporteUCarrinhoZ();
 var descidaCentroCarrinhoZ = espacadorTuboTravessaPeca.Altura - suporteUCarrinhoZPeca.Altura / 2;
 var zBaseTrilhosYMeioCurso = extrusaoSobTrilhoYPeca.Altura + descidaCentroCarrinhoZ + extrusaoTrilhoZPeca.Comprimento / 2 + extrusaoTrilhoZPeca.Altura;
-const double posicaoGantryZ = -134.0;
+const double posicaoGantryZ = -109.3;
 var zBaseTrilhosY = zBaseTrilhosYMeioCurso + posicaoGantryZ;
 // Leva um ponto calculado sobre o gantry para onde ele estaria no meio do curso: é por aqui que a
 // estrutura fixa é posicionada a partir das peças móveis.
@@ -87,18 +89,78 @@ var rotacaoMotorZ = ladoMotorY > 0 ? 0.0 : 180.0;
 // --- Conexão bloco → suporte do hotend ---
 // O suporte do hotend fica afastado do bloco de fixação pela espessura da conexão (em Y, para o lado
 // da extrusora) e desnivelado para baixo; hotend e suporte acompanham as duas medidas.
-var conexaoBlocoSuporteHotendPeca = new ConexaoBlocoSuporteHotend(Largura: blocoFixacaoPeca.Largura, Espessura: 8, Desnivel: 20, AlturaBloco: blocoFixacaoPeca.Altura, AlturaSuporte: suporteHotendPeca.Altura);
-// --- Hotend V6, pendurado sob o carrinho X ---
+// Conexão rápida em rabo de andorinha: a conexão inteira é o macho (trapézio em planta) e o suporte é a
+// fêmea, com garras dos lados. O suporte entra por cima, desce pela conexão e assenta as garras na aba de
+// apoio embaixo dela (as cabeças dos parafusos do bloco ficam embutidas, para a parede passar); um M3 × 16
+// pela frente da parede trava, numa porca na conexão. A face de trás da parede do suporte encosta na conexão.
+// As medidas do rabo e a altura da trava vêm da conexão (a folga fica no rasgo do suporte).
+const double larguraSuporteHotend = 50; // corpo, parede e garras do suporte, e a aba de apoio da conexão
+var conexaoBlocoSuporteHotendPeca = new ConexaoBlocoSuporteHotend(Espessura: 10, Desnivel: 20, AlturaBloco: blocoFixacaoPeca.Altura, LarguraApoio: larguraSuporteHotend);
+// O hotend avança avancoHotendY para +Y em relação à parede do suporte, para o colar sair de baixo dela; o
+// suporte cresce na frente na mesma medida, e a parede e as garras ficam onde estão.
+const double avancoHotendY = 3.5;
+var suporteHotendPeca = new SuporteHotendV6(Largura: larguraSuporteHotend, DistanciaYHotend: 23.0 - blocoFixacaoPeca.Comprimento / 2 + avancoHotendY,
+    LarguraRabo: conexaoBlocoSuporteHotendPeca.Largura, ProfundidadeRabo: conexaoBlocoSuporteHotendPeca.Espessura,
+    AnguloRabo: conexaoBlocoSuporteHotendPeca.AnguloRabo, FolgaRabo: conexaoBlocoSuporteHotendPeca.FolgaRabo,
+    ZParafusoTrava: conexaoBlocoSuporteHotendPeca.ZParafusoTrava,
+    AlturaParede: conexaoBlocoSuporteHotendPeca.ZCabecasParafusosBloco - 1);
+var afastamentoSuporteHotendY = conexaoBlocoSuporteHotendPeca.Espessura;
+// --- Hotend (V6 com bloco Volcano), pendurado sob o carrinho X ---
 var alturaHotend = hotendPeca.AlturaBico + hotendPeca.AlturaBloco + hotendPeca.AlturaPescoco + hotendPeca.AlturaHeatsink;
-var hotend = Add(hotendPeca, at: Placement.At(0, ladoExtrusoraY * (23 + conexaoBlocoSuporteHotendPeca.Espessura), zBaseTrilhoX - alturaHotend + 10 - conexaoBlocoSuporteHotendPeca.Desnivel, rotationZDegrees: rotacaoExtrusoraZ), name: "hotend_v6");
+var hotend = Add(hotendPeca, at: Placement.At(0, ladoExtrusoraY * (23 + avancoHotendY + afastamentoSuporteHotendY), zBaseTrilhoX - alturaHotend + 10 - conexaoBlocoSuporteHotendPeca.Desnivel, rotationZDegrees: rotacaoExtrusoraZ), name: "hotend_v6");
 // --- Bloco impresso para fixação ao carrinho MGN9C ---
 // Simétrico em Y (alojamentos de porca frontal e traseiro), então não muda com a inversão.
 var blocoFixacao = Add(blocoFixacaoPeca, at: Placement.At(0, 0, zBaseTrilhoX + carrinhoXPeca.Altura), name: "bloco_fixacao_mgn9", color: "#00CC6A");
 // --- Suporte impresso do Hotend V6 ---
-var suporteHotend = Add(suporteHotendPeca, at: Placement.At(0, ladoExtrusoraY * (blocoFixacaoPeca.Comprimento / 2 + conexaoBlocoSuporteHotendPeca.Espessura), zBaseTrilhoX + carrinhoXPeca.Altura - conexaoBlocoSuporteHotendPeca.Desnivel, rotationZDegrees: rotacaoExtrusoraZ), name: "suporte_hotend_v6", color: "#00CC6A");
+var suporteHotend = Add(suporteHotendPeca, at: Placement.At(0, ladoExtrusoraY * (blocoFixacaoPeca.Comprimento / 2 + afastamentoSuporteHotendY), zBaseTrilhoX + carrinhoXPeca.Altura - conexaoBlocoSuporteHotendPeca.Desnivel, rotationZDegrees: rotacaoExtrusoraZ), name: "suporte_hotend_v6", color: "#00CC6A");
 // A conexão encosta na face do bloco do lado da extrusora, com a base rente à do suporte; girada
 // como o suporte, o −Y local (para o suporte) aponta para o lado da extrusora.
 var conexaoBlocoSuporteHotend = Add(conexaoBlocoSuporteHotendPeca, at: Placement.At(0, ladoExtrusoraY * blocoFixacaoPeca.Comprimento / 2, zBaseTrilhoX + carrinhoXPeca.Altura - conexaoBlocoSuporteHotendPeca.Desnivel, rotationZDegrees: rotacaoExtrusoraZ), name: "conexao_bloco_suporte_hotend", color: "#00CC6A");
+// --- Espaçador entre o suporte do hotend e o motor da extrusora (HGX-Lite) ---
+// Chapa de 6 mm sobre o corpo do suporte, na frente da parede, para a extrusora passar por cima de uma peça que
+// interfere no encaixe. Repete os furos do motor do suporte (o parafuso atravessa os dois) e tem um furo de Ø18
+// coaxial com o colar do hotend.
+var espacadorMotorSuporteHotendPeca = new EspacadorMotorSuporteHotend(Espessura: 6, Largura: suporteHotendPeca.Largura,
+    ComprimentoTotal: suporteHotendPeca.ComprimentoTotal, EspessuraParede: suporteHotendPeca.EspessuraParede,
+    DistanciaYHotend: suporteHotendPeca.DistanciaYHotend, DistanciaFurosMotorX: suporteHotendPeca.DistanciaFurosMotorX,
+    DiametroFuroMotor: suporteHotendPeca.DiametroFuroMotor, DiametroFuroCentral: 18);
+var espacadorMotorSuporteHotend = Add(espacadorMotorSuporteHotendPeca, at: Placement.At(0, 0, suporteHotendPeca.Altura).Then(suporteHotend.Placement), name: "espacador_motor_suporte_hotend", color: "#00CC6A");
+// --- Probe: EndstopMecanicoXH (placa 20 × 20, furos a 15) de cabeça para baixo num suporte de rabo de andorinha ---
+// O SuporteProbe usa a mesma conexão do suporte do hotend (mesmo rabo, mesma aba, mesma trava): para usar o probe,
+// sai o suporte do hotend (com o hotend) e entra o do probe, no mesmo lugar. usarProbe escolhe qual dos dois a cena
+// mostra; o outro fica escondido (e fora da exportação), mas continua calculado.
+// Altura: o clique do endstop (a alavanca encostada no microswitch) fica elevacaoCliqueProbe acima de onde fica a ponta
+// do bico (a altura do hotend, 80 mm, abaixo do topo do hotend no suporte dele), para a chapa ficar mais curta. A
+// diferença entra como Z offset do probe no firmware.
+const double elevacaoCliqueProbe = 20;
+const bool usarProbe = false;
+// Duas peças, para imprimir mais rápido: o SuporteProbe (só o rabo de andorinha, em pé) e a ChapaEndstopProbe (deitada),
+// parafusada na frente da parede dele com três M3 em insertos, que leva o endstop. O do meio também
+// é a trava: atravessa o inserto e rosqueia na porca da conexão.
+var suporteProbePeca = new SuporteProbe(Largura: larguraSuporteHotend,
+    LarguraRabo: conexaoBlocoSuporteHotendPeca.Largura, ProfundidadeRabo: conexaoBlocoSuporteHotendPeca.Espessura,
+    AnguloRabo: conexaoBlocoSuporteHotendPeca.AnguloRabo, FolgaRabo: conexaoBlocoSuporteHotendPeca.FolgaRabo,
+    ZParafusoTrava: conexaoBlocoSuporteHotendPeca.ZParafusoTrava,
+    AlturaParede: conexaoBlocoSuporteHotendPeca.Altura);
+var endstopProbePeca = new EndstopMecanicoXH();
+// A faixa de cima da chapa termina 5 mm acima do furo do meio (a trava), mais baixa que a parede do suporte.
+var chapaEndstopProbePeca = new ChapaEndstopProbe(AlturaTopo: suporteProbePeca.ZParafusoTrava + 5,
+    XFurosChapa: suporteProbePeca.XFurosChapa, ZFurosChapa: suporteProbePeca.ZFurosChapa, ZParafusoTrava: suporteProbePeca.ZParafusoTrava,
+    ZTopo: suporteHotendPeca.Altura, DistanciaClique: hotendPeca.AlturaTotal - elevacaoCliqueProbe, LarguraBraco: 25,
+    DistanciaFurosEndstop: endstopProbePeca.DistanciaFuros, AlavancaAcionada: endstopProbePeca.AlturaClique);
+var suporteProbe = Add(suporteProbePeca, at: suporteHotend.Placement, name: "suporte_probe", color: "#00CC6A");
+// A chapa encosta na frente da parede do suporte (y local = −EspessuraParede).
+var chapaEndstopProbe = Add(chapaEndstopProbePeca, at: Placement.At(0, -suporteProbePeca.EspessuraParede, 0).Then(suporteProbe.Placement), name: "chapa_endstop_probe", color: "#00CC6A");
+// O endstop vira de cabeça para baixo (180° em X: alavanca para −Z) e gira −90° em Z para a face dos componentes
+// (o X dele) ficar para a frente da chapa (−Y); a origem dele vai para a ponta dos espaçadores.
+var virarEndstopProbe = Placement.Rotation(Vector3D.UnitX, 180).Then(Placement.Rotation(Vector3D.UnitZ, -90));
+var endstop_probe = Add(endstopProbePeca, at: virarEndstopProbe.Then(Placement.At(chapaEndstopProbe.ToWorld(chapaEndstopProbePeca.OrigemEndstop), rotationZDegrees: rotacaoExtrusoraZ)), name: "endstop_probe");
+suporteHotend.IsVisible = !usarProbe;
+espacadorMotorSuporteHotend.IsVisible = !usarProbe;
+hotend.IsVisible = !usarProbe;
+suporteProbe.IsVisible = usarProbe;
+chapaEndstopProbe.IsVisible = usarProbe;
+endstop_probe.IsVisible = usarProbe;
 // --- Extrusões de alumínio 2020: estrutura de apoio dos trilhos ---
 // Extrusões sob os trilhos Y: 400 mm, crescendo só para +Y a partir da ponta -Y (que continua
 // onde estava, junto ao carrinho Z e ao tubo travessa).
@@ -582,8 +644,7 @@ var zChao = zPontaBaixoExtrusoesZ - extrusaoTrilhoZPeca.Altura;
 // Dois M5 de cabeça cilíndrica descem pela chapa e pelas duas paredes do tubo, nos furos do tubo (centrados no
 // fuso em X, a SuporteFusoZ.RecuoFurosTubo da face traseira), com a cabeça em cima da chapa e a porca por
 // baixo do tubo.
-// Com o gantry no fundo do curso a chapa desce até o acoplamento: com o bico na mesa (posicaoGantryZ), a
-// face de baixo dela fica abaixo do topo do acoplamento. Ver o fundo do curso no topo do arquivo.
+// Com o bico na mesa (posicaoGantryZ) a face de baixo da chapa fica 12 mm acima do topo do acoplamento.
 var centroTopoTraseiroTubo = tuboTravessa.ToWorld(new Point3D(tuboTravessaPeca.Largura, tuboTravessaPeca.Comprimento / 2, tuboTravessaPeca.Altura));
 var suporteFusoZPeca = new SuporteFusoZ();
 var yEixoFusoZ = centroTopoTraseiroTubo.Y - suporteFusoZPeca.DistanciaEixoTubo;
@@ -657,3 +718,76 @@ var bloco_fixacao_ponta_m3 = Add(new BlocoFixacaoPontaM3(), at: Placement.At(165
 var deitarChapaEmenda = Placement.Rotation(Vector3D.UnitY, 90);
 var topoChapaEmendaTopoTraseiraB = extrusao_2020_trilho_z_b_traseira.ToWorld(new Point3D(extrusaoTrilhoZPeca.Largura, extrusaoTrilhoZPeca.Comprimento + extrusaoBaseYPeca.Altura, extrusaoTrilhoZPeca.Altura));
 var chapa_emenda_topo_traseira_b = Add(new ChapaEmendaTopoTraseira(), at: deitarChapaEmenda.Then(Placement.At(topoChapaEmendaTopoTraseiraB)), name: "chapa_emenda_topo_traseira_b", color: "#00CC6A");
+// --- Endstop Z: BlocoFixacaoLosangoM3 + BracoFixacaoM3 + AdaptadorEndstop na extrusao_2020_trilho_z_b_frontal ---
+// O mesmo conjunto da cena Teste2: o bloco encosta numa face da vertical, com os furos de cima e de baixo no canal
+// dela (porcas T); o braço sai do bloco, preso pelos dois parafusos da meia altura; o AdaptadorEndstop deita no
+// topo do braço, preso pelo parafuso vertical do braço; o endstop fica na placa do adaptador, alavanca para cima.
+// As posições do braço, do adaptador e do endstop são as da Teste2, medidas no referencial do bloco
+// (montagemEndstopZ). Aqui o bloco vai na face interna (−X) da vertical, girado 180° em Z: o braço aponta para o
+// gantry (−X) e o endstop fica virado para −Y, para o fundo da máquina.
+// Altura: a alavanca encostada no microswitch (5,5 acima da origem do endstop) fica na altura do fundo das
+// extrusões Y do gantry com o bico na mesa (posicaoGantryZBicoNaMesa, o −109,3 do topo do arquivo). A estrutura é
+// fixa: a altura sai do meio do curso, e não da posição atual do gantry.
+const double posicaoGantryZBicoNaMesa = -109.3;
+const double alavancaEndstopAcionada = 5.5;
+var blocoEndstopZPeca = new BlocoFixacaoLosangoM3();
+var bracoEndstopZPeca = new BracoFixacaoM3();
+var adaptadorEndstopZPeca = new AdaptadorEndstop();
+var zFundoGantryBicoNaMesa = NoMeioDoCursoZ(new Point3D(0, 0, zBaseExtrusoesY)).Z + posicaoGantryZBicoNaMesa;
+// Do pé do bloco até a origem do endstop: braço centrado no bloco, adaptador em cima do braço, furos 4 abaixo do topo da placa.
+var subidaEndstopNoBloco = (blocoEndstopZPeca.Altura - bracoEndstopZPeca.Altura) / 2 + bracoEndstopZPeca.Altura + adaptadorEndstopZPeca.Altura - 4;
+// Origem do bloco: o canto da face interna da vertical do lado +Y (girado 180°, o Y local cresce para −Y), para o
+// meio da largura do bloco cair no canal.
+var cantoFaceInternaFrontalB = extrusao_2020_trilho_z_b_frontal.ToWorld(Point3D.Origin);
+var montagemEndstopZ = Placement.At(cantoFaceInternaFrontalB.X, cantoFaceInternaFrontalB.Y, zFundoGantryBicoNaMesa - alavancaEndstopAcionada - subidaEndstopNoBloco, rotationZDegrees: 180);
+var bloco_endstop_z = Add(blocoEndstopZPeca, at: montagemEndstopZ, name: "bloco_endstop_z", color: "#00CC6A");
+var braco_endstop_z = Add(bracoEndstopZPeca, at: Placement.At(blocoEndstopZPeca.Espessura, 0, (blocoEndstopZPeca.Altura - bracoEndstopZPeca.Altura) / 2).Then(montagemEndstopZ), name: "braco_endstop_z", color: "#00CC6A");
+var adaptador_endstop_z = Add(adaptadorEndstopZPeca, at: Placement.At(blocoEndstopZPeca.Espessura + bracoEndstopZPeca.Comprimento, 0, (blocoEndstopZPeca.Altura - bracoEndstopZPeca.Altura) / 2 + bracoEndstopZPeca.Altura, rotationZDegrees: 90).Then(montagemEndstopZ), name: "adaptador_endstop_z", color: "#00CC6A");
+var endstop_z = Add(new EndstopMecanico(), at: Placement.At(adaptador_endstop_z.ToWorld(new Point3D(adaptadorEndstopZPeca.Profundidade + 3, adaptadorEndstopZPeca.Comprimento / 2, adaptadorEndstopZPeca.Altura - 4)), rotationZDegrees: 270), name: "endstop_z");
+// --- Endstop no tubo travessa: AdaptadorEndstopExtrusao colado com fita dupla face no topo do tubo ---
+// A chapa deita com a face de trás (X local = 0) no topo do tubo: o X local vai para +Z, o Y local (largura) para
+// +X e o Z local (altura) para +Y, então o endstop fica virado para cima e a alavanca aponta para a frente (+Y).
+// O alto da chapa (onde fica o endstop) fica rente à face da frente do tubo; os 43 de altura cabem nos 50 do tubo.
+// Em X, à esquerda (−X) do suporte_fuso_z com 2 mm de folga: à direita o vão até o suporte_u_carrinho_z_b é menor
+// que os 35 de largura. A perna da chapa fica do lado do suporte_fuso_z. Ele anda junto com o gantry.
+var adaptadorEndstopTuboPeca = new AdaptadorEndstopExtrusao();
+const double larguraAdaptadorEndstopTubo = 35;
+var deitarAdaptadorEndstopTubo = Placement.Rotation(Vector3D.UnitY, -90).Then(Placement.Rotation(Vector3D.UnitZ, -90));
+var yFaceFrenteTuboTravessa = tuboTravessa.ToWorld(Point3D.Origin).Y;
+var xAdaptadorEndstopTubo = suporteFusoZ.ToWorld(Point3D.Origin).X - suporteFusoZPeca.Largura / 2 - 2 - larguraAdaptadorEndstopTubo;
+var adaptador_endstop_tubo = Add(adaptadorEndstopTuboPeca, at: deitarAdaptadorEndstopTubo.Then(Placement.At(xAdaptadorEndstopTubo, yFaceFrenteTuboTravessa - adaptadorEndstopTuboPeca.Altura, zTopoTuboTravessa)), name: "adaptador_endstop_tubo", color: "#00CC6A");
+var endstop_tubo = Add(new EndstopMecanico(), at: deitarAdaptadorEndstopTubo.Then(Placement.At(adaptador_endstop_tubo.ToWorld(new Point3D(adaptadorEndstopTuboPeca.Espessura + 8, 15, adaptadorEndstopTuboPeca.Altura - 4)))), name: "endstop_tubo");
+// --- Endstop X: EndstopMecanico39x15 num AdaptadorEndstopX, embaixo da extrusao_2020_sob_trilho_y_b ---
+// O X faz homing para +X depois do Y (que faz homing para −Y): o dissipador do hotend empurra a alavanca. O endstop fica
+// na linha do eixo do hotend com o Y no home, deitado sobre a chapa, que é presa embaixo da extrusão Y B (fixa no gantry).
+// Até onde o X vai: o suporte do hotend (e a conexão) bate no carrinho Y B quando a face +X dele chega na face −X do
+// carrinho. Nada do adaptador nem da placa do endstop fica antes de onde o dissipador chega nesse batente (mais
+// folgaDissipadorEndstopX): só a alavanca passa dali, então o clique vem pouco antes do batente.
+// deslocamentoYHomeY: quanto o gantry X anda em Y, do lugar da cena até o home do Y. Estimado pelo choque do motor X com o
+// adaptador_endstop_tubo (61,8 mm), menos o curso da alavanca; confira na máquina e ajuste.
+const double deslocamentoYHomeY = -60;
+const double folgaDissipadorEndstopX = 0.5;
+var xFaceCarrinhoYB = carrinhoYB.ToWorld(Point3D.Origin).X;
+var eixoHotend = hotend.ToWorld(Point3D.Origin);
+var cursoMaxXHotend = xFaceCarrinhoYB - suporteHotendPeca.Largura / 2 - eixoHotend.X;
+var xDissipadorNoBatente = eixoHotend.X + cursoMaxXHotend + hotendPeca.DiametroHeatsink / 2;
+var xFaceInternaExtrusaoYB = extrusaoSobTrilhoYB.ToWorld(Point3D.Origin).X;
+var endstopXPeca = new EndstopMecanico39x15();
+var adaptadorEndstopXPeca = new AdaptadorEndstopX(XBordaPlaca: xDissipadorNoBatente + folgaDissipadorEndstopX - xFaceInternaExtrusaoYB,
+    LarguraExtrusao: extrusaoSobTrilhoYPeca.Largura, YInicioEndstop: endstopXPeca.YInicio, YFimEndstop: endstopXPeca.YFim,
+    DistanciaFurosEndstop: endstopXPeca.DistanciaFuros, DistanciaFurosBorda: endstopXPeca.DistanciaFurosBorda);
+var adaptador_endstop_x = Add(adaptadorEndstopXPeca, at: Placement.At(xFaceInternaExtrusaoYB, eixoHotend.Y + deslocamentoYHomeY, zBaseExtrusoesY), name: "adaptador_endstop_x", color: "#00CC6A");
+// A placa deita com os componentes para cima: o X local dela (espessura) vai para +Z e o Z local (borda da alavanca)
+// para −X, para o hotend; o Y local (conector em −Y) fica em +Y.
+var endstop_x = Add(endstopXPeca, at: Placement.Rotation(Vector3D.UnitY, -90).Then(Placement.At(adaptador_endstop_x.ToWorld(adaptadorEndstopXPeca.OrigemEndstop))), name: "endstop_x");
+// --- Mostruário: uma cópia do probe (suporte, chapa e endstop), em pé no chão à frente da impressora ---
+// Só para ver as peças: fica sempre visível, qualquer que seja usarProbe. Afastada 60 mm da face da frente das
+// verticais frontais, com o clique a 10 mm do chão; girada como na máquina, os componentes do endstop ficam
+// virados para quem olha de frente (+Y).
+var yMostruarioProbe = yFaceTrasFrontais + extrusaoTrilhoZPeca.Largura + 60;
+var montagemMostruarioProbe = Placement.At(0, yMostruarioProbe, zChao + 10 - chapaEndstopProbePeca.ZClique, rotationZDegrees: rotacaoExtrusoraZ);
+var mostruario_suporte_probe = Add(suporteProbePeca, at: montagemMostruarioProbe, name: "mostruario_suporte_probe", color: "#00CC6A");
+var mostruario_chapa_endstop_probe = Add(chapaEndstopProbePeca, at: Placement.At(0, -suporteProbePeca.EspessuraParede, 0).Then(montagemMostruarioProbe), name: "mostruario_chapa_endstop_probe", color: "#00CC6A");
+var mostruario_endstop_probe = Add(endstopProbePeca, at: virarEndstopProbe.Then(Placement.At(mostruario_chapa_endstop_probe.ToWorld(chapaEndstopProbePeca.OrigemEndstop), rotationZDegrees: rotacaoExtrusoraZ)), name: "mostruario_endstop_probe");
+// Peça de teste do passo dos furos do endstop, no chão ao lado do mostruário (+X).
+var testeFurosEndstop = Add(new TesteFurosEndstop(DistanciaFuros: endstopProbePeca.DistanciaFuros), at: Placement.At(50, yMostruarioProbe, zChao), name: "teste_furos_endstop", color: "#00CC6A");

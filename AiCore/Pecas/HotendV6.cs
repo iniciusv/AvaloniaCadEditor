@@ -13,6 +13,9 @@ public sealed record HotendV6(
     double DiametroRoscaM7 = 7,
     double ProfundidadeRoscaM7 = 10) : Part
 {
+    /// <summary>Do bico ao topo do colar.</summary>
+    public double AlturaTotal => AlturaBico + AlturaBloco + AlturaPescoco + AlturaHeatsink + AlturaColar;
+
     protected override IFeature Build()
     {
         var zBico = 0.0;
